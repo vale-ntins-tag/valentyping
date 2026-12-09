@@ -11,7 +11,7 @@ main{max-width:980px;margin:0 auto;padding:24px 20px}
 .metrics b{font-size:26px;color:#fff;font-weight:600;margin-right:6px}
 .metrics i{font-style:normal;font-size:13px}
 .up{color:#f3d2a8}.down{color:#ff5a5a}
-#textBox{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:28px;line-height:1.65;outline:none;padding:6px 10px;border-radius:8px;min-height:150px;color:#8f7f80}
+#textBox{font-family:Consolas,Menlo,"DejaVu Sans Mono",monospace;font-size:28px;line-height:1.65;outline:none;padding:6px 10px;border-radius:8px;min-height:150px;color:#8f7f80}
 #textBox .w{display:inline-block;white-space:nowrap}
 #textBox span.c{position:relative}
 #textBox .ok{color:#f0e8e8}
@@ -85,3 +85,13 @@ main{max-width:980px;margin:0 auto;padding:24px 20px}
 .syncbox{display:flex;flex-direction:column;gap:8px;margin:10px 0;padding:10px;border:1px solid #4a272d;border-radius:8px}.syncbox input{background:#1a0e10;color:#eee;border:1px solid #4a272d;border-radius:6px;padding:8px;font-size:14px}.syncbox .small{font-size:12px;color:#b9a6a7;margin:0}
 
 #textBox.loading{opacity:.35;transition:opacity .2s}
+
+#touchIn{position:fixed;left:-200px;top:0;width:10px;height:10px;opacity:0;font-size:16px;border:0;padding:0}
+#statsView canvas.pchart{height:auto;aspect-ratio:3/1;max-width:900px}
+#statsView .legend{color:#9a8788;font-size:12px;margin:6px 0}
+#statsView .halves{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+#statsView .half{flex:1 1 320px;min-width:280px}
+#statsView .half table{max-width:none}
+#kb{-webkit-user-select:none}
+#textBox{-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+@media(max-width:700px){h1{font-size:19px;white-space:nowrap}header{padding:12px 14px}nav button{margin-left:4px;padding:6px 9px;font-size:13px}main{padding:16px 12px}}
