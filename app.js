@@ -2,13 +2,13 @@
 'use strict';
 const KEY='valentyping.v1';
 const defaults={settings:{
-  mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
+  mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,pairDrill:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
   shiftRule:true,shiftHint:true,showNext:false,errorMode:'stop',spaceSkips:false,
-  font:'Consolas, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all'
+  font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all'
 },history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -69,7 +69,7 @@ function applyLang(){ORDER=isEn()?ORDER_EN:ORDER_DE}
 function UK(){return(isEn()?state.unlockKen:state.unlockK)||6}
 function setUK(k){if(isEn())state.unlockKen=k;else state.unlockK=k}
 const GC={};
-let focusLetter=null,P=pool(),lastW='',WP=null,letterConf={};
+let focusLetter=null,focusPair=null,P=pool(),lastW='',WP=null,letterConf={};
 function letterStats(){
   const agg={};
   state.history.slice(-40).forEach(x=>{const l=x.l||{};Object.keys(l).forEach(ch=>{const k=ch.toLowerCase();if(ORDER.indexOf(k)<0)return;const a=agg[k]||(agg[k]={n:0,e:0,ms:0,t:0});a.n+=l[ch][0];a.e+=l[ch][1];a.ms+=l[ch][2];a.t+=l[ch][3]})});
@@ -78,6 +78,13 @@ function letterStats(){
     const sp=12000/(a.ms/a.t),acc=a.n/(a.n+a.e);
     conf[k]=Math.min(1,sp/S().targetWpm)*Math.min(1,acc/0.95)});
   return conf;
+}
+function pairStats(){
+  const agg={};
+  state.history.slice(-100).forEach(x=>{const p=x.p;if(!p)return;for(const k in p){const a=agg[k]||(agg[k]=[0,0,0]);a[0]+=p[k][0];a[1]+=p[k][1];a[2]+=p[k][2]}});
+  const out=[];
+  for(const k in agg){const a=agg[k];if(a[0]<6||a[2]<=0)continue;const sp=12000/(a[2]/a[0]),acc=a[0]/(a[0]+a[1]);out.push({k,n:a[0],e:a[1],sp,acc,c:Math.min(1,sp/S().targetWpm)*Math.min(1,acc/0.95)})}
+  return out;
 }
 function updateUnlock(){
   letterConf=letterStats();
@@ -127,18 +134,34 @@ function buildPool(){
       words=words.concat(real.slice(0,60))}
     if(words.filter(w=>w.toLowerCase().indexOf(fl)>=0).length<5){const extra=[];for(let i=0;i<25;i++){let n=3+Math.floor(Math.random()*4),s2='';for(let j=0;j<n;j++){let c=(Math.random()<0.3?fl:rnd(ls));if(s2.length&&c===s2[s2.length-1])c=rnd(ls);s2+=c}if(s2.indexOf(fl)<0)s2=s2.slice(0,1)+fl+s2.slice(2);extra.push(s2)}words=words.concat(extra)}
   }
+  focusPair=null;let wpairs=[];
+  if(S().pairDrill&&['guided','words','mixed','symbols'].indexOf(S().mode)>=0){
+    wpairs=pairStats().filter(p=>p.c<1&&(!guided||(un.has(p.k[0])&&un.has(p.k[1])))).sort((a,b)=>a.c-b.c).slice(0,6);
+    if(wpairs.length){
+      focusPair=wpairs[0].k;
+      const have=new Set(words);
+      if(words.filter(w=>w.toLowerCase().indexOf(focusPair)>=0).length<20){
+        const real=ALL.slice(0,25000).filter(w=>!have.has(w)&&w.toLowerCase().indexOf(focusPair)>=0&&(!guided||locked(w)<=1));
+        for(let i=real.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[real[i],real[j]]=[real[j],real[i]]}
+        words=words.concat(real.slice(0,60));
+      }
+    }
+  }
   const focus=guided||S().focusWeak;
   const cum=[];let tot=0;
-  const nW=words.length,ws=[],isF=[];let F=0,O=0;
+  const nW=words.length,ws=[],cls=[],sums=[0,0,0];
   words.forEach((w,wi)=>{
-    const lw=w.toLowerCase(),rk=1-wi/nW,base=(1+6*rk*rk)*(w.length>10?0.3:1);let wt=base,f=false;
+    const lw=w.toLowerCase(),rk=1-wi/nW,base=(1+6*rk*rk)*(w.length>10?0.3:1);let wt=base,c=2;
     if(focus){const seen={};for(const ch of lw){if(weak[ch]&&!seen[ch]){seen[ch]=1;wt+=base*3*weak[ch]}}
-      if(focusLetter&&lw.indexOf(focusLetter)>=0)f=true}
-    ws.push(wt);isF.push(f);if(f)F+=wt;else O+=wt;
+      if(focusLetter&&lw.indexOf(focusLetter)>=0)c=0}
+    if(wpairs.length){wpairs.forEach(p=>{if(lw.indexOf(p.k)>=0){wt+=base*2*(1-p.c);if(c===2&&p.k===focusPair)c=1}})}
+    ws.push(wt);cls.push(c);sums[c]+=wt;
   });
-  // focus-letter words always make up about 70% of the draws, however rare the letter is
-  const sc=(F>0&&O>0)?(2.3*O/F):1;
-  words.forEach((w,i)=>{tot+=isF[i]?ws[i]*sc:ws[i];cum.push(tot)});
+  // focus-letter words make up about 70% of the draws (40% when a focus pair is active too), focus-pair words about 35 to 50%
+  let sh=focusLetter&&focusPair?[.4,.35,.25]:focusLetter?[.7,0,.3]:focusPair?[0,.5,.5]:[0,0,1];
+  let sT=0;for(let c=0;c<3;c++)if(sums[c]>0)sT+=sh[c];
+  const fac=[0,1,2].map(c=>(sums[c]>0&&sT>0)?(sh[c]/sT)/sums[c]:1);
+  words.forEach((w,i)=>{tot+=ws[i]*fac[cls[i]];cum.push(tot)});
   WP={words,cum,tot};
 }
 function pickWeighted(){
@@ -228,23 +251,27 @@ function renderBar(added){
     html+='<i class="chip'+(locked?' lock':'')+(k===focusLetter?' focus':'')+'" title="'+k+(letterConf[k]!=null?': '+Math.round(letterConf[k]*100)+'%':'')+'" style="background:'+col.bg+';color:'+col.fg+';border-color:'+col.bd+'">'+(k==='ß'?'ß':k.toUpperCase())+'</i>';
   });
   const fcs=focusLetter?'<span class="lbl2">Focus: '+focusLetter.toUpperCase()+'</span>':'';
+  const fps=focusPair?'<span class="lbl2">Focus pair: '+focusPair.toUpperCase()+'</span>':'';
   const tgt='<span class="lbl2">Target '+S().targetWpm+' wpm</span>';
   let msg='';
   if(S().mode==='guided'){
     const weak=ORDER.slice(0,K).filter(k=>letterConf[k]!=null&&letterConf[k]<1).length;
     msg=added?'New letter unlocked: '+added.toUpperCase():(K>=ORDER.length?'All letters unlocked':'Unlocked '+K+' of '+ORDER.length+(weak?', '+weak+' to improve':''));
   }
-  b.innerHTML=html+fcs+tgt+(msg?'<span class="lbl2">'+msg+'</span>':'');
+  b.innerHTML=html+fcs+fps+tgt+(msg?'<span class="lbl2">'+msg+'</span>':'');
 }
 // ---- Typing state
-let wrong=[],text=[],spans=[],pos=0,started=false,startT=0,lastT=0,total=0,errors=0,correct=0,done=false,curErr=false,les={},lastLit=null;
+let wrong=[],text=[],spans=[],pos=0,started=false,startT=0,lastT=0,total=0,errors=0,correct=0,done=false,curErr=false,les={},lesP={},lastLit=null;
+const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
+function pairKey(i){const a=text[i-1],b=text[i];if(a&&b&&/^[a-zäöüß]$/i.test(a)&&/^[a-zäöüß]$/i.test(b))return(a+b).toLowerCase();return null}
 const shiftDown={ShiftLeft:false,ShiftRight:false};
 let view='practice';
 function newLesson(){
   P=pool();const added=updateUnlock();buildPool();renderBar(added);
   const words=tokens(S().words);
   text=words.join(' ').split('');
-  pos=0;wrong=[];started=false;total=0;errors=0;correct=0;done=false;curErr=false;les={};
+  pos=0;wrong=[];started=false;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
   const box=$('textBox');box.innerHTML='';spans=[];
   box.style.fontFamily=S().font;
   words.forEach((w,i)=>{
@@ -275,7 +302,7 @@ function mark(){
   }
   const note=$('shiftNote');
   if(S().shiftHint&&side)note.textContent='Use the '+(side==='ShiftLeft'?'LEFT':'RIGHT')+' Shift';
-  else if(S().shiftHint&&m&&m.a)note.textContent='Use AltGr';
+  else if(S().shiftHint&&m&&m.a)note.textContent='Use '+ALTNAME;
   else note.textContent='';
 }
 function logoInit(){const l=$('logo');'Valentyping'.split('').forEach(ch=>{const s=document.createElement('span');s.textContent=ch;s.dataset.c=ch.toLowerCase();l.appendChild(s)})}
@@ -302,7 +329,8 @@ function onKeyDown(e){
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){shiftDown[e.code]=true;keyEls[e.code].classList.add('press');return}
   if(e.key==='Escape'){newLesson();e.preventDefault();return}
   const ag=e.getModifierState&&e.getModifierState('AltGraph');
-  if(!ag&&(e.ctrlKey||e.metaKey||e.altKey))return;
+  if(e.metaKey||(e.ctrlKey&&!e.altKey))return;
+  if(e.altKey&&!ag&&!(e.key.length===1&&!/[a-z0-9]/i.test(e.key)))return; // Mac Option combos (@ € | [ ] { } ~ \) have no AltGraph state in Safari
   if(e.key==='Backspace'&&S().errorMode==='backspace'){
     e.preventDefault();
     if(wrong.length&&!done){wrong.pop();const i=pos+wrong.length;spans[i].className='c';spans[i].textContent=spans[i].dataset.o;mark()}
@@ -329,21 +357,24 @@ function onKeyDown(e){
     const mm0=charMap[e.key];lit(mm0?keyEls[mm0.k]:null,'pressbad');logoLit(e.key,true);sndErr();mark();return;
   }
   let ok=e.key===exp,shiftWrong=false;
-  if(ok&&S().shiftRule){
+  if(ok&&S().shiftRule&&!COARSE){
     const side=shiftSide(exp);
     if(side){const other=side==='ShiftLeft'?'ShiftRight':'ShiftLeft';if(!shiftDown[side]||shiftDown[other]){ok=false;shiftWrong=true;if(keyEls[side]){keyEls[side].classList.add('hint');setTimeout(()=>keyEls[side].classList.remove('hint'),700)}}}
   }
+  const pk=pairKey(pos);
   total++;
   const st=les[exp]||(les[exp]=[0,0,0,0]);
   const mm=charMap[e.key],kel=mm?keyEls[mm.k]:null;
   if(ok){
     const dt=now-lastT;st[0]++;if(dt<2500){st[2]+=dt;st[3]++}
+    if(pk){const q=lesP[pk]||(lesP[pk]=[0,0,0]);q[0]++;q[2]+=Math.min(dt,2500)}
     lastT=now;correct++;
     spans[pos].className='c '+(curErr?'fixed':'ok');curErr=false;pos++;
     lit(kel,'press');logoLit(e.key,false);sndOk();
     if(pos>=text.length)finish(now);else mark();
   }else{
     errors++;st[1]++;sndErr();
+    if(pk){const q=lesP[pk]||(lesP[pk]=[0,0,0]);q[1]++}
     lit(kel,'pressbad');logoLit(e.key,true);
     if(S().errorMode==='backspace'){
       wrong.push(e.key);spans[pos].className='c bad';spans[pos].textContent=e.key===' '?'·':e.key;
@@ -366,10 +397,15 @@ function finish(now){
   const acc=100*(total-errors)/total;
   const score=Math.round(wpm*Math.pow(acc/100,3)*100);
   const prev=state.history[state.history.length-1];
-  state.history.push({t:Date.now(),wpm:+wpm.toFixed(1),acc:+acc.toFixed(2),score,chars:text.length,ms:Math.round(ms),mode:S().mode,l:les});
+  const ent={t:Date.now(),wpm:+wpm.toFixed(1),acc:+acc.toFixed(2),score,chars:text.length,ms:Math.round(ms),mode:S().mode,l:les};
+  if(Object.keys(lesP).length)ent.p=lesP;
+  state.history.push(ent);
   if(state.history.length>2000)state.history.shift();
-  autoAdjust();save();render(prev);pushSoon();
+  const old=state.history[state.history.length-301];if(old&&old.p)delete old.p;
+  autoAdjust();render(prev);
   if(view==='practice')newLesson();
+  // saving and syncing run after the next lesson is already on screen, so there is no pause between tests
+  setTimeout(()=>{save();pushSoon()},0);
 }
 function autoAdjust(){
   if(!S().autoAdjust)return;
@@ -403,14 +439,14 @@ function render(prev){
 }
 
 // ---- Tabs
-const TABS=[['guided','Guided'],['words','Words'],['mixed','Text + numbers'],['symbols','Symbols'],['numbers','Numbers'],['quotes','Quotes'],['custom','Custom text'],['stats','Statistics']];
+const TABS=[['guided','Guided'],['words','Words'],['mixed','Text + numbers'],['symbols','Symbols'],['numbers','Numbers'],['quotes','Quotes'],['custom','Custom text'],['progress','Progress'],['stats','Statistics']];
 function buildTabs(){
   const t=$('tabs');t.innerHTML='';
   TABS.forEach(([id,label])=>{
     const b=document.createElement('button');b.textContent=label;
-    b.className=((id==='stats'&&view==='stats')||(id!=='stats'&&view==='practice'&&S().mode===id))?'on':'';
+    b.className=((id==='stats'||id==='progress')?view===id:(view==='practice'&&S().mode===id))?'on':'';
     b.onclick=()=>{
-      if(id==='stats'){view='stats'}else{view='practice';S().mode=id;save()}
+      if(id==='stats'||id==='progress'){view=id}else{view='practice';S().mode=id;save()}
       showView();
     };
     t.appendChild(b);
@@ -418,10 +454,11 @@ function buildTabs(){
 }
 function showView(){
   buildTabs();
-  const st=view==='stats';
+  const st=view!=='practice';
   ['metrics','lbar','textBox','hint','kb','shiftNote'].forEach(i=>$(i).classList.toggle('hidden',st||((i==='kb'||i==='shiftNote')&&!S().showKb)));
   $('statsView').classList.toggle('hidden',!st);
-  if(st)renderStats();else{newLesson();$('textBox').focus()}
+  if(view==='stats')renderStats();else if(view==='progress')renderProgress();else{newLesson();if(!COARSE)$('textBox').focus()}
+  fitKb();
 }
 
 // ---- Statistics
@@ -516,6 +553,80 @@ function drawChart(h){
   pts.forEach((p,i)=>{const x=L+step*(i+0.5);if(!bar){const y=B-(B-T)*(p.v-min)/(max-min);g.fillStyle='#ff6b6b';g.beginPath();g.arc(x,y,3,0,7);g.fill()}if(i%every===0){g.fillStyle='#b09a9b';g.fillText(p.l,x-12,B+16)}});
 }
 
+// ---- Progress (weekly graph + slowest letters and letter pairs)
+const prog={range:'12w',group:'week'};
+function dayStartOf(t){const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
+function weekStartOf(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
+function fmtDay(t){const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'}
+function renderProgress(){
+  const el=$('statsView');
+  const days={'4w':28,'12w':84,'26w':182,all:0}[prog.range];
+  const since=days?dayStartOf(Date.now())-days*864e5:0;
+  const h=state.history.filter(x=>x.t>=since);
+  const gs=prog.group==='week'?weekStartOf:dayStartOf;
+  const b={};h.forEach(x=>{const k=gs(x.t);(b[k]=b[k]||[]).push(x)});
+  const pts=Object.keys(b).map(Number).sort((x,y)=>x-y).map(k=>{const a=b[k];return{t:k,n:a.length,wpm:a.reduce((p,q)=>p+q.wpm,0)/a.length,acc:a.reduce((p,q)=>p+q.acc,0)/a.length}});
+  let html='<div class="ctl">'+
+    sel('prRange','Range ',[['4w','Last 4 weeks'],['12w','Last 12 weeks'],['26w','Last 6 months'],['all','All time']],prog.range)+
+    sel('prGroup','Group by ',[['week','Week'],['day','Day']],prog.group)+'</div>';
+  if(pts.length>=1){
+    const f=pts[0],l=pts[pts.length-1];
+    const dW=l.wpm-f.wpm,dA=l.acc-f.acc;
+    html+='<div class="cards"><div><label>Lessons</label><b>'+h.length+'</b></div><div><label>Speed now</label><b>'+l.wpm.toFixed(1)+' wpm</b></div><div><label>Since first '+prog.group+'</label><b>'+(dW>=0?'+':'')+dW.toFixed(1)+' wpm</b></div><div><label>Accuracy now</label><b>'+l.acc.toFixed(1)+'%</b></div><div><label>Since first '+prog.group+'</label><b>'+(dA>=0?'+':'')+dA.toFixed(1)+'%</b></div></div>';
+  }
+  html+='<canvas id="pchart" class="pchart"></canvas><p class="legend"><span style="color:#ff6b6b">&#9632;</span> Speed (wpm, left axis) &nbsp; <span style="color:#f5c542">&#9632;</span> Accuracy (%, right axis). Each point is the average of the '+prog.group+'.</p>';
+  // slowest letters and pairs
+  const la={};h.forEach(x=>{const l=x.l||{};Object.keys(l).forEach(ch=>{if(!/^[a-zäöüß]$/i.test(ch))return;const k=ch.toLowerCase(),a=la[k]||(la[k]=[0,0,0,0]);for(let i=0;i<4;i++)a[i]+=l[ch][i]})});
+  const letters=Object.keys(la).map(k=>{const a=la[k];return{k:k.toUpperCase(),n:a[0],e:a[1],wpm:(a[3]&&a[2]>0)?12000/(a[2]/a[3]):0}}).filter(r=>r.n+r.e>=15&&r.wpm>0).sort((x,y)=>x.wpm-y.wpm).slice(0,10);
+  const pa={};h.forEach(x=>{const p=x.p;if(!p)return;Object.keys(p).forEach(k=>{const a=pa[k]||(pa[k]=[0,0,0]);for(let i=0;i<3;i++)a[i]+=p[k][i]})});
+  const pairs=Object.keys(pa).map(k=>{const a=pa[k];return{k:k.toUpperCase(),n:a[0],e:a[1],wpm:a[0]&&a[2]>0?12000/(a[2]/a[0]):0}}).filter(r=>r.n>=6&&r.wpm>0).sort((x,y)=>x.wpm-y.wpm).slice(0,10);
+  const tbl=(title,rows,note)=>{
+    let t='<div class="half"><h3>'+title+'</h3>';
+    if(!rows.length)return t+'<p style="color:#888">Not enough data yet.</p></div>';
+    const mx=Math.max(...rows.map(r=>r.wpm));
+    t+='<table><tr><th></th><th>Typed</th><th>Errors</th><th>wpm</th><th></th></tr>';
+    rows.forEach(r=>{t+='<tr><td>'+esc(r.k)+'</td><td>'+(r.n+r.e)+'</td><td>'+r.e+'</td><td>'+r.wpm.toFixed(0)+'</td><td style="text-align:left"><span class="bar" style="width:'+Math.round(90*r.wpm/mx)+'px"></span></td></tr>'});
+    return t+'</table><p class="legend">'+note+'</p></div>';
+  };
+  html+='<div class="halves">'+tbl('Slowest letters',letters,'Letters with at least 15 keystrokes in this range.')+tbl('Slowest letter pairs',pairs,'Two letters typed in a row inside a word. Pair data is kept for your last 300 lessons.')+'</div>';
+  el.innerHTML=html;
+  $('prRange').onchange=e=>{prog.range=e.target.value;renderProgress()};
+  $('prGroup').onchange=e=>{prog.group=e.target.value;renderProgress()};
+  drawProgress($('pchart'),pts);
+}
+function drawProgress(c,pts){
+  const dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1)),W=900,Hh=300;
+  c.width=W*dpr;c.height=Hh*dpr;
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,Hh);
+  g.font='12px sans-serif';g.fillStyle='#b09a9b';
+  if(!pts.length){g.fillText('No lessons in this range yet.',20,30);return}
+  const L=46,R=W-46,T=18,B=Hh-30;
+  const ws=pts.map(p=>p.wpm),as=pts.map(p=>p.acc);
+  let w0=Math.floor(Math.min(...ws)*0.9),w1=Math.ceil(Math.max(...ws)*1.08);if(w1-w0<5)w1=w0+5;
+  let a0=Math.floor(Math.min(...as)-1),a1=Math.min(100,Math.ceil(Math.max(...as)+0.5));if(a1-a0<3)a0=a1-3;
+  g.strokeStyle='#4a272d';g.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=B-(B-T)*i/4;g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();
+    g.fillStyle='#ff9a9a';g.textAlign='right';g.fillText((w0+(w1-w0)*i/4).toFixed(0),L-6,y+4);
+    g.fillStyle='#f5c542';g.textAlign='left';g.fillText((a0+(a1-a0)*i/4).toFixed(1),R+6,y+4)}
+  const X=i=>pts.length===1?(L+R)/2:L+(R-L)*i/(pts.length-1);
+  const line=(vals,lo,hi,col)=>{
+    g.strokeStyle=col;g.fillStyle=col;g.lineWidth=2;g.beginPath();
+    vals.forEach((v,i)=>{const y=B-(B-T)*(v-lo)/(hi-lo);if(i===0)g.moveTo(X(i),y);else g.lineTo(X(i),y)});g.stroke();
+    vals.forEach((v,i)=>{const y=B-(B-T)*(v-lo)/(hi-lo);g.beginPath();g.arc(X(i),y,3.5,0,7);g.fill()});
+  };
+  line(as,a0,a1,'#f5c542');line(ws,w0,w1,'#ff6b6b');
+  g.fillStyle='#b09a9b';g.textAlign='center';
+  const every=Math.ceil(pts.length/12);
+  pts.forEach((p,i)=>{if(i%every===0||i===pts.length-1)g.fillText(fmtDay(p.t),X(i),B+18)});
+  g.textAlign='left';
+}
+function fitKb(){
+  const kb=$('kb');if(!kb||kb.classList.contains('hidden'))return;
+  kb.style.zoom=1;const w=kb.scrollWidth,avail=document.documentElement.clientWidth-16;
+  if(w>0&&w>avail)kb.style.zoom=(avail/w).toFixed(3);
+}
+window.addEventListener('resize',fitKb);
+
 // ---- Settings UI
 const SCHEMA=[
  ['sec','Guided lessons and target'],
@@ -524,6 +635,7 @@ const SCHEMA=[
  ['autoN','Lessons between adjustments (N)','range',3,30,1,''],
  ['allKeys','Unlock all letters','check',0,0,0,'Skip the one-by-one unlocking in Guided lessons.'],
  ['focusWeak','Focus weak letters in all word modes','check',0,0,0,'Words with letters that are still red appear more often.'],
+ ['pairDrill','Drill weak letter pairs','check',0,0,0,'Words with letter combinations you type slowly or wrongly (like ei, sch, th) appear more often, in German and English. Needs some lessons of data first.'],
  ['paraPct','Paragraph symbol § (for law)','range',0,100,5,'Share of items like "§ 823" or "§§ 12 ff." in lessons. Only the § symbol, not the general symbols mode.'],
  ['quoteSet','Quotes tab: texts','select',[['all','All texts'],['Lit','Sayings and literature'],['Law','Law: Grundgesetz, StGB, BGB']],'Real German sentences, like monkeytype quotes. Law texts are public legal texts, good for § practice.'],
  ['sec','Lessons'],
@@ -546,7 +658,7 @@ const SCHEMA=[
  ['errorMode','When I type a wrong key','select',[['stop','Cursor stops until the right key'],['backspace','Show it in red, I must delete it with Backspace'],['continue','Mark it red and move on']],'Backspace mode: wrong letters appear in red in the text and block progress until deleted.'],
  ['spaceSkips','Space skips words','check',0,0,0,'Space in the middle of a word skips the rest of that word.'],
  ['sec','Appearance'],
- ['font','Font','select',[['Consolas, "DejaVu Sans Mono", monospace','Consolas / DejaVu Mono'],['"Courier New", monospace','Courier New'],['"Lucida Console", Monaco, monospace','Lucida / Monaco'],['monospace','System monospace']]],
+ ['font','Font','select',[['Consolas, Menlo, "DejaVu Sans Mono", monospace','Consolas / Menlo / DejaVu Mono'],['"Courier New", monospace','Courier New'],['"Lucida Console", Monaco, monospace','Lucida / Monaco'],['monospace','System monospace']]],
  ['whitespace','Whitespace','select',[['none','No whitespace'],['bar','Bar whitespace'],['bullet','Bullet whitespace']]],
  ['cursor','Cursor shape','select',[['block','Block'],['box','Box'],['line','Line'],['under','Underline']]],
  ['showKb','Show keyboard','check',0,0,0,''],
@@ -585,13 +697,14 @@ function newLessonKeepFocus(){if(view==='practice')newLesson()}
 // ---- Cloud sync (Cloudflare Worker + KV)
 const SYNC_URL='https://valentyping-sync.v-bargstaedt.workers.dev';
 const SKEY='valentyping.sync';
-let syncCfg=null,syncBusy=false,syncTimer=null,booting=false;
+let syncInflight=false,syncCfg=null,syncBusy=false,syncTimer=null,booting=false;
 try{syncCfg=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
 function syncMsg(t){const m=$('syncMsg');if(m)m.textContent=t}
 function mergeState(a,b){
   const seen={},hist=[];
   (a.history||[]).concat(b.history||[]).forEach(x=>{if(x&&x.t&&!seen[x.t]){seen[x.t]=1;hist.push(x)}});
   hist.sort((x,y)=>x.t-y.t);while(hist.length>2000)hist.shift();
+  for(let i=0;i<hist.length-300;i++)if(hist[i].p)delete hist[i].p;
   const sa=a.settingsAt||0,sb=b.settingsAt||0;const useB=sa!==sb?sb>sa:(b.history||[]).length>(a.history||[]).length;
   return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0)};
 }
@@ -614,9 +727,10 @@ async function doSync(manual){
       if(manual||state.history.length!==before)syncMsg('Synced. Loaded progress from the cloud.');
     }
     syncDirty=false;dirtyTests=0;
-    await post('/save',{name:syncCfg.name,pass:syncCfg.pass,data:state});
+    syncInflight=true;
+    await post('/save',{name:syncCfg.name,pass:syncCfg.pass,data:state});syncInflight=false;
     syncMsg('Synced as "'+syncCfg.name+'" at '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.');
-  }catch(e){syncDirty=true;syncMsg('Sync failed: '+e.message+(syncCfg?' (progress stays saved on this device)':''))}
+  }catch(e){syncInflight=false;syncDirty=true;syncMsg('Sync failed: '+e.message+(syncCfg?' (progress stays saved on this device)':''))}
   syncBusy=false;
   if(booting){booting=false;const tb=$('textBox');tb.classList.remove('loading')}
 }
@@ -627,7 +741,7 @@ function pushSoon(){
   syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1500:10000);
 }
 function flushSync(){
-  if(!syncCfg||!syncDirty)return;
+  if(!syncCfg||!(syncDirty||syncInflight))return;
   try{
     const body=JSON.stringify({name:syncCfg.name,pass:syncCfg.pass,data:state});
     fetch(SYNC_URL+'/save',{method:'POST',headers:{'content-type':'text/plain'},body,keepalive:body.length<60000}).catch(()=>{});
@@ -675,6 +789,16 @@ $('btnReset').onclick=()=>{if(confirm('Delete all saved progress on this device?
 window.addEventListener('keydown',onKeyDown);
 window.addEventListener('keyup',onKeyUp);
 window.addEventListener('blur',()=>{shiftDown.ShiftLeft=shiftDown.ShiftRight=false});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if(COARSE){
+  const ti=$('touchIn');
+  $('textBox').addEventListener('click',()=>ti.focus());
+  ti.addEventListener('input',ev=>{
+    const d=ev.data,t=ev.inputType||'';ti.value='';
+    if(t==='deleteContentBackward')onKeyDown({key:'Backspace',code:'',getModifierState:()=>false,preventDefault(){}});
+    else if(d&&d.length===1)onKeyDown({key:d,code:'',getModifierState:()=>false,preventDefault(){}});
+  });
+}
 logoInit();buildKb();render();showView();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
 window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
 })();
