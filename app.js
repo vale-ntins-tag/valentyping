@@ -624,7 +624,7 @@ function pushSoon(){
   if(!syncCfg)return;
   syncDirty=true;dirtyTests++;clearTimeout(syncTimer);
   // background sync: every 5 tests, or 20 s after the last test (pause); also when the tab is hidden or closed
-  syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1500:20000);
+  syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1500:10000);
 }
 function flushSync(){
   if(!syncCfg||!syncDirty)return;
