@@ -5,11 +5,11 @@ const defaults={settings:{
   mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,pairDrill:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
   shiftRule:true,shiftHint:true,showNext:false,errorMode:'stop',spaceSkips:false,
   font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all',testSec:30
-},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic',glow:'ember',glowfx:'steady',cursorfx:'steady'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0,coinRule:0,earned:0,buys:{},boosterUntil:0,boosterBoughtAt:0,frozenDays:[],ledger:0};
+},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic',glow:'ember',glowfx:'steady',cursorfx:'steady'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0,coinRule:0,earned:0,buys:{},boosterUntil:0,boosterBoughtAt:0,frozenDays:[],ledger:0,coinFrac:0};
 const PROF_DEF={name:'',badge:'starter',theme:'ember',layout:'classic',glow:'ember',glowfx:'steady',cursorfx:'steady'};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0,coinFrac:s.coinFrac||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -455,14 +455,25 @@ function finish(now){
   if(state.history.length>2000)state.history.shift();
   const old=state.history[state.history.length-301];if(old&&old.p)delete old.p;
   const gain=coinsFor(ent),bonus=firstToday?DAILY_BONUS:0;
-  const boost=boosterActive();
-  const won=(gain+bonus)*(boost?2:1);
+  const boost=boosterActive(),bpct=badgeBonusPct();
+  // The badge bonus and the booster multiply the whole payout. A share of a coin that does not
+  // divide evenly is kept in state.coinFrac (hundredths of a coin) and paid with the next test,
+  // so rounding never eats a fraction.
+  const units=(gain+bonus)*(100+bpct)*(boost?2:1)+Math.max(0,state.coinFrac||0);
+  const won=Math.floor(units/100);
+  state.coinFrac=units-won*100;
   ent.cv=COIN_RULE;
   if(won>0){state.earned=(state.earned||0)+won;syncCoins();state.walletAt=Date.now();ent.coins=won;if(boost)ent.bx=1}
   autoAdjust();
   const saved=ensureFreezes();
   render(prev);renderProfile();
-  if(won>0)toast('+'+won+' coin'+(won===1?'':'s')+(bonus?' ('+bonus+' daily)':'')+(boost?' 2×':'')+' · '+(state.coins||0)+' total'+(saved?' · streak saved':''));
+  if(won>0){
+    const bits=[];
+    if(bonus)bits.push(bonus+' daily');
+    if(bpct)bits.push('badges +'+bpct+'%');
+    if(boost)bits.push('2×');
+    toast('+'+won+' coin'+(won===1?'':'s')+(bits.length?' ('+bits.join(', ')+')':'')+' · '+(state.coins||0)+' total'+(saved?' · streak saved':''));
+  }
   else if(saved)toast('Streak freeze used - your streak is safe');
   if(view==='practice')newLesson();
   // saving and syncing run after the next lesson is already on screen, so there is no pause between tests
@@ -529,7 +540,8 @@ const BADGES=[
  {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:4000,ring:'#6bd6ff'},
  {id:'nova',name:'Nova',glyph:'\ud83c\udf1f',price:8000,ring:'#ffd166'},
  {id:'nebula',name:'Nebula',glyph:'\ud83c\udf0c',price:16000,ring:'#b388ff'},
- {id:'legend',name:'Legend',glyph:'\ud83c\udfc5',price:32000,ring:'#ff5a7a'}
+ {id:'legend',name:'Legend',glyph:'\ud83c\udfc5',price:32000,ring:'#ff5a7a'},
+ {id:'valentine',name:"Valentine's greatest love",glyph:'\u2764\ufe0f',price:64000,ring:'#ff4d88'}
 ];
 const FLAME='<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 0-6.2 6.6-6.2 11.6a6.2 6.2 0 0 0 12.4 0C18.2 8.6 12 2 12 2z"/><path class="in" d="M12 9.6c0 0-2.6 3.1-2.6 5.2a2.6 2.6 0 0 0 5.2 0C14.6 12.7 12 9.6 12 9.6z"/></svg>';
 const THEMES=[
@@ -653,6 +665,11 @@ function ensureFreezes(){
   return used;
 }
 function ownsBadge(id){return (state.badges||['starter']).indexOf(id)>=0}
+// Every badge you buy adds a small percentage to what a test pays from then on. The free Starter
+// badge does not count. Only badges count, never themes or layouts, and nothing is paid retroactively:
+// the bonus applies to tests typed after the badge was bought.
+const BADGE_BONUS=3;
+function badgeBonusPct(){return BADGE_BONUS*BADGES.filter(b=>b.price>0&&ownsBadge(b.id)).length}
 function badgeHtml(b,small){
   return '<span class="badge'+(small?' sm':'')+'" style="box-shadow:0 0 0 2px '+b.ring+';border-color:'+b.ring+'">'+b.glyph+'</span>';
 }
@@ -725,14 +742,15 @@ let toastT=null;
 function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2000)}
 function openProfile(){
   const p=prof(),s=streakInfo(),coins=state.coins||0;
+  const bpct=badgeBonusPct();
   const bLeft=boosterActive()?Math.max(0,(state.boosterUntil||0)-Date.now()):0;
   const bNext=Math.max(0,boosterReadyAt()-Date.now());
   const fl=freezeLeft();
   let html='<h2>Profile</h2>';
   html+='<div class="profrow">'+badgeHtml(badgeById(p.badge))+
     '<div style="flex:1"><label class="plabel">Profile name</label><input id="pName" maxlength="24" placeholder="Your name" value="'+escA(p.name)+'"></div></div>';
-  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b>'+fl+' / '+FREEZE_MAX+'</b></div></div>';
-  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours.</p>';
+  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b>'+fl+' / '+FREEZE_MAX+'</b></div><div><label>Badge bonus</label><b title="+3% for each badge you own">'+(bpct?'+'+bpct+'%':'0%')+'</b></div></div>';
+  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours. Every badge you buy adds '+BADGE_BONUS+'% to all of it from then on (the free Starter badge does not count), and a fraction of a coin that does not divide evenly is carried to your next test.</p>';
 
   html+='<h3>Boosters</h3><div class="shopgrid">';
   let bb;
@@ -744,14 +762,15 @@ function openProfile(){
   html+='<div class="stylecard"><span class="ic">&#10052;</span><div class="sn">Streak freeze</div><div class="sp">'+FREEZE_PRICE+' coins</div>'+fbtn+'<div class="fx">'+fl+' of '+FREEZE_MAX+' ready · saves one missed day</div></div>';
   html+='</div>';
 
-  html+='<h3>Badges</h3><div class="badges">';
+  const maxPct=BADGE_BONUS*BADGES.filter(x=>x.price>0).length;
+  html+='<h3>Badges</h3><p class="legend">Each badge you buy adds '+BADGE_BONUS+'% to what every test pays, so all of them together add '+maxPct+'%. Starter is free and does not count.</p><div class="badges">';
   BADGES.forEach(b=>{
     const has=ownsBadge(b.id),eq=p.badge===b.id;
     let btn;
     if(eq)btn='<button disabled>Equipped</button>';
     else if(has)btn='<button data-equip="'+b.id+'">Equip</button>';
     else btn='<button data-buy="'+b.id+'"'+(coins>=b.price?'':' disabled')+'>Buy</button>';
-    html+='<div class="badgecard'+(eq?' eq':'')+'">'+badgeHtml(b)+'<div class="bn">'+b.name+'</div><div class="bp">'+(b.price?b.price+' coins':'Free')+'</div>'+btn+'</div>';
+    html+='<div class="badgecard'+(eq?' eq':'')+'">'+badgeHtml(b)+'<div class="bn">'+b.name+'</div><div class="bp">'+(b.price?b.price+' coins · +'+BADGE_BONUS+'%':'Free')+'</div>'+btn+'</div>';
   });
   html+='</div>';
   html+='<h3>Colours</h3><p class="legend">Themes recolour the whole site. Buy one once, switch whenever you like.</p><div class="shopgrid">';
@@ -1239,7 +1258,7 @@ function mergeState(a,b){
   [a.buys||{},b.buys||{}].forEach(o=>{for(const k in o){if(buy[k]===undefined||o[k]<buy[k])buy[k]=o[k]}});
   const earned=Math.max(a.earned||0,b.earned||0);
   const frozen=Array.from(new Set((a.frozenDays||[]).concat(b.frozenDays||[]))).sort((x,y)=>x-y);
-  const out={settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({},PROF_DEF,w.profile||{}),coins:0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0),earned:earned,buys:buy,boosterUntil:Math.max(a.boosterUntil||0,b.boosterUntil||0),boosterBoughtAt:Math.max(a.boosterBoughtAt||0,b.boosterBoughtAt||0),frozenDays:frozen,ledger:Math.max(a.ledger||0,b.ledger||0)};
+  const out={settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({},PROF_DEF,w.profile||{}),coins:0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0),earned:earned,buys:buy,boosterUntil:Math.max(a.boosterUntil||0,b.boosterUntil||0),boosterBoughtAt:Math.max(a.boosterBoughtAt||0,b.boosterBoughtAt||0),frozenDays:frozen,ledger:Math.max(a.ledger||0,b.ledger||0),coinFrac:Math.max(a.coinFrac||0,b.coinFrac||0)};
   out.coins=Math.max(0,earned-sumPrices(buy));
   return out;
 }
@@ -1335,7 +1354,7 @@ $('btnExport').onclick=()=>{
 $('fileImport').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0};migrateLedger();save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
+  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0,coinFrac:s.coinFrac||0};migrateLedger();save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
   r.readAsText(f);
 };
 $('btnReset').onclick=()=>{if(confirm('Delete all saved progress on this device? If cloud sync is on, it will come back from the cloud on the next sync.')){state=JSON.parse(JSON.stringify(defaults));save();showView();render();$('dataMsg').textContent='Reset.'}};
