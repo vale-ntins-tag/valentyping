@@ -261,7 +261,10 @@ function renderBar(added){
   b.innerHTML=html+fcs+fps+tgt+(msg?'<span class="lbl2">'+msg+'</span>':'');
 }
 // ---- Typing state
-let wrong=[],text=[],spans=[],pos=0,started=false,startT=0,lastT=0,total=0,errors=0,correct=0,done=false,curErr=false,les={},lesP={},lastLit=null;
+let wrong=[],text=[],spans=[],pos=0,started=false,startT=0,lastT=0,activeMs=0,total=0,errors=0,correct=0,done=false,curErr=false,les={},lesP={},lastLit=null;
+// A pause longer than this is not practice time: it is capped out of the test duration.
+const IDLE_CAP=2500;
+function tick(now){const dt=now-lastT;if(dt>0)activeMs+=Math.min(dt,IDLE_CAP);lastT=now}
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
 function pairKey(i){const a=text[i-1],b=text[i];if(a&&b&&/^[a-zäöüß]$/i.test(a)&&/^[a-zäöüß]$/i.test(b))return(a+b).toLowerCase();return null}
@@ -271,7 +274,7 @@ function newLesson(){
   P=pool();const added=updateUnlock();buildPool();renderBar(added);
   const words=tokens(S().words);
   text=words.join(' ').split('');
-  pos=0;wrong=[];started=false;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
+  pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
   const box=$('textBox');box.innerHTML='';spans=[];
   box.style.fontFamily=S().font;
   words.forEach((w,i)=>{
@@ -340,13 +343,13 @@ function onKeyDown(e){
   e.preventDefault();
   if(done)return;
   const now=performance.now();
-  if(!started){started=true;startT=now;lastT=now;prewarm()}
+  if(!started){started=true;startT=now;lastT=now;activeMs=0;prewarm()}
   const exp=text[pos];
   // space skips the rest of the word
   if(e.key===' '&&exp!==' '&&S().spaceSkips&&pos>0&&text[pos-1]!==' '){
     let j=text.indexOf(' ',pos);if(j<0)j=text.length-1;
     for(let i=pos;i<=j&&i<spans.length;i++)spans[i].className='c skip';
-    pos=j+1;lastT=now;
+    pos=j+1;tick(now);
     if(pos>=text.length)finish(now);else mark();
     return;
   }
@@ -368,7 +371,7 @@ function onKeyDown(e){
   if(ok){
     const dt=now-lastT;st[0]++;if(dt<2500){st[2]+=dt;st[3]++}
     if(pk){const q=lesP[pk]||(lesP[pk]=[0,0,0]);q[0]++;q[2]+=Math.min(dt,2500)}
-    lastT=now;correct++;
+    tick(now);correct++;
     spans[pos].className='c '+(curErr?'fixed':'ok');curErr=false;pos++;
     lit(kel,'press');logoLit(e.key,false);sndOk();
     if(pos>=text.length)finish(now);else mark();
@@ -383,7 +386,7 @@ function onKeyDown(e){
       curErr=true;spans[pos].classList.add('bad');const sp=spans[pos];setTimeout(()=>sp.classList.remove('bad'),180);
       if(shiftWrong)$('shiftNote').textContent='Wrong Shift. Use the '+(shiftSide(exp)==='ShiftLeft'?'LEFT':'RIGHT')+' Shift for this one.';
     }else{
-      spans[pos].className='c bad';pos++;lastT=now;
+      spans[pos].className='c bad';pos++;tick(now);
       if(pos>=text.length)finish(now);else mark();
     }
   }
@@ -392,7 +395,7 @@ function onKeyUp(e){if(e.code==='ShiftLeft'||e.code==='ShiftRight'){shiftDown[e.
 
 function finish(now){
   done=true;mark();
-  const ms=Math.max(now-startT,500),min=ms/60000;
+  const ms=Math.max(activeMs,500),min=ms/60000;
   const wpm=(correct/5)/min;
   const acc=100*(total-errors)/total;
   const score=Math.round(wpm*Math.pow(acc/100,3)*100);
@@ -422,12 +425,29 @@ function delta(el,diff,unit,digits){
   const up=diff>=0;el.className=up?'up':'down';
   el.textContent='('+(up?'↑':'↓')+Math.abs(diff).toFixed(digits)+unit+')';
 }
+// Practice time is the time actually spent typing a test, not time in the browser.
+// Entries saved before this change were timed as wall clock from the first to the last
+// keystroke, so a test left open counted all the idle time; those are rebuilt here from
+// the per-key timings, where every gap is already capped at IDLE_CAP.
+function typingMs(x){
+  let s=0;const l=x&&x.l;
+  if(l)for(const k in l){const a=l[k];if(a&&a[2]>0)s+=a[2]}
+  return s;
+}
+function durMs(x){
+  if(!x)return 0;
+  const ms=x.ms||0,act=typingMs(x);
+  if(act>0)return ms>act*1.5+8000?Math.max(act,500):ms;
+  const chars=x.chars||0;
+  return Math.min(ms,Math.max(chars*2500+8000,2000));
+}
 function todayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
 function render(prev){
   const h=state.history,last=h[h.length-1];
   $('mCount').textContent=h.length;
-  const t0=todayStart();let tm=0;h.forEach(x=>{if(x.t>=t0)tm+=(x.ms||0)});
-  $('mToday').textContent=Math.round(tm/60000)+(S().dailyGoal?' / '+S().dailyGoal:'')+' min';
+  const t0=todayStart();let tm=0;h.forEach(x=>{if(x.t>=t0)tm+=durMs(x)});
+  const mins=tm>0?Math.max(1,Math.round(tm/60000)):0;
+  $('mToday').textContent=mins+(S().dailyGoal?' / '+S().dailyGoal:'')+' min';
   if(!last){['mSpeed','mAcc','mScore'].forEach(i=>$(i).textContent='-');['dSpeed','dAcc','dScore'].forEach(i=>$(i).textContent='');return}
   $('mSpeed').textContent=last.wpm.toFixed(1)+' wpm';
   $('mAcc').textContent=last.acc.toFixed(1)+'%';
@@ -486,7 +506,7 @@ function renderStats(){
   const h=state.history.filter(x=>x.t>=periodStart(stat.period));
   const n=h.length;
   const sum=(f)=>h.reduce((a,x)=>a+f(x),0);
-  const tm=sum(x=>x.ms||0);
+  const tm=sum(x=>durMs(x));
   const avgW=n?sum(x=>x.wpm)/n:0,avgA=n?sum(x=>x.acc)/n:0;
   const best=n?Math.max(...h.map(x=>x.wpm)):0;
   let html='<div class="ctl">'+
@@ -526,7 +546,7 @@ function drawChart(h){
   const m=stat.metric;
   // buckets
   let pts=[];
-  const val=(x)=>m==='wpm'?x.wpm:m==='acc'?x.acc:m==='score'?x.score:m==='time'?(x.ms||0)/60000:1;
+  const val=(x)=>m==='wpm'?x.wpm:m==='acc'?x.acc:m==='score'?x.score:m==='time'?durMs(x)/60000:1;
   if(stat.period==='today'){pts=h.map((x,i)=>({l:String(i+1),v:val(x)}))}
   else{
     const b={};h.forEach(x=>{const d=new Date(x.t);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');(b[k]=b[k]||[]).push(x)});
