@@ -965,6 +965,8 @@ function newLessonKeepFocus(){if(view==='practice')newLesson()}
 // ---- Cloud sync (Cloudflare Worker + KV)
 const SYNC_URL='https://valentyping-sync.v-bargstaedt.workers.dev';
 const SKEY='valentyping.sync';
+// Accounts that get the Admin link (the worker checks the same list server-side).
+const ADMIN_NAMES=['valentin'];
 let syncInflight=false,syncCfg=null,syncBusy=false,syncTimer=null,booting=false;
 try{syncCfg=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
 function syncMsg(t){const m=$('syncMsg');if(m)m.textContent=t}
@@ -1025,7 +1027,9 @@ function syncUi(){
   $('syncName').disabled=on;$('syncPass').classList.toggle('hidden',on);
   $('btnSyncOn').textContent=on?'Sync now':'Connect and sync';
   $('btnSyncOff').classList.toggle('hidden',!on);
+  const al=$('adminLink');if(al)al.classList.toggle('hidden',!(on&&ADMIN_NAMES.indexOf(syncCfg.name)>=0));
 }
+$('adminLink').onclick=()=>{location.href='admin.html'};
 $('btnSyncOn').onclick=()=>{
   if(!syncCfg){
     const name=$('syncName').value.trim().toLowerCase(),pass=$('syncPass').value;
