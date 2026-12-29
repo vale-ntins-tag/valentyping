@@ -354,6 +354,7 @@ function vdOverview(users){
 }
 
 // ---------- auth + load ----------
+let lastKey='';
 function storedKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function saveKey(k){try{if(k)localStorage.setItem(KEY_STORE,k);else localStorage.removeItem(KEY_STORE)}catch(e){}}
 async function fetchBoth(creds){
@@ -407,6 +408,7 @@ async function load(){
     return;
   }
   if(mode==='key'){
+    lastKey=key;
     saveKey($('remember').checked?key:'');
     $('hint').textContent='Opened with the admin password.'+($('remember').checked?' It is remembered on this device.':'');
     $('key').value='';
@@ -439,7 +441,7 @@ async function load(){
 // ---------- site block switch ----------
 const BLOCK_URL='https://valentyping-sync.v-bargstaedt.workers.dev/block';
 function adminCreds(){
-  const typed=$('key').value.trim(),k=typed||storedKey();
+  const typed=$('key').value.trim(),k=typed||lastKey||storedKey();
   if(k)return {adminKey:k};
   const vtAcc=readAcc(VT_ACC);
   if(vtAcc&&vtAcc.name&&vtAcc.pass)return {name:vtAcc.name,pass:vtAcc.pass};
