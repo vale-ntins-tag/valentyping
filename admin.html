@@ -69,7 +69,7 @@ td.num,th.num{font-variant-numeric:tabular-nums}
 <body>
 <main>
   <h1>Admin: people's stats</h1>
-  <p class="lead">Everything both sites have stored about each person, read-only. Open it with the <b>admin password</b> from any account or with no account at all, or with the <b>valentin</b> account signed in on this device. The server checks the password, not this page. Passphrases and their hashes are never sent here.</p>
+  <p class="lead">Everything both sites have stored about each person, read-only, plus one switch that can block the Valentyping site for everyone. Open it with the <b>admin password</b> from any account or with no account at all, or with the <b>valentin</b> account signed in on this device. The server checks the password, not this page. Passphrases and their hashes are never sent here.</p>
 
   <div class="authbox">
     <div class="bar">
@@ -82,6 +82,18 @@ td.num,th.num{font-variant-numeric:tabular-nums}
     <p class="hint" id="hint"></p>
   </div>
   <p id="msg"></p>
+
+  <div class="card" id="blockCard">
+    <h2 style="margin-top:0">Block the site for everyone</h2>
+    <p class="muted" style="margin:0 0 10px">A tab that has this version checks the server every 20 seconds, so it goes dark without a reload. A tab still running an older version needs one reload first. Admin page and stored progress are not affected.</p>
+    <div class="bar">
+      <input id="blockMsg" placeholder="Message on the screen" maxlength="200" style="flex:1;min-width:200px">
+      <input id="blockMins" type="number" min="1" max="1440" value="60" style="width:90px" title="Minutes">
+      <button id="blockOn">Block</button>
+      <button id="blockOff" class="ghost">Unblock</button>
+    </div>
+    <p class="hint" id="blockHint" style="color:var(--muted);font-size:12.5px;margin:8px 0 0"></p>
+  </div>
 
   <h2>Valentyping</h2>
   <div id="vt"><div class="card">Not loaded yet.</div></div>
@@ -424,6 +436,41 @@ async function load(){
   const vn=(vtRes.users||[]).length,dn=(vdRes.users||[]).length;
   if(!(vtRes instanceof Error)&&!(vdRes instanceof Error))note('Loaded '+vn+' Valentyping '+(vn===1?'person':'people')+' and '+dn+' Vorld '+(dn===1?'person':'people')+'.');
 }
+// ---------- site block switch ----------
+const BLOCK_URL='https://valentyping-sync.v-bargstaedt.workers.dev/block';
+function adminCreds(){
+  const typed=$('key').value.trim(),k=typed||storedKey();
+  if(k)return {adminKey:k};
+  const vtAcc=readAcc(VT_ACC);
+  if(vtAcc&&vtAcc.name&&vtAcc.pass)return {name:vtAcc.name,pass:vtAcc.pass};
+  return null;
+}
+async function blockState(){
+  try{
+    const r=await fetch(BLOCK_URL+'?t='+Date.now(),{cache:'no-store'});const j=await r.json();
+    if(j&&j.block&&j.block.until>Date.now()){
+      const t=new Date(j.block.until).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+      $('blockHint').textContent='Blocked until '+t+' - "'+j.block.message+'"';
+    }else $('blockHint').textContent='Not blocked.';
+  }catch(e){}
+}
+$('blockOn').onclick=async()=>{
+  const creds=adminCreds();
+  if(!creds){$('blockHint').textContent='Open the page with the admin password first.';return}
+  const message=$('blockMsg').value.trim();
+  const minutes=Math.max(1,Math.min(1440,Number($('blockMins').value)||0));
+  if(!message){$('blockHint').textContent='Type the message people should see.';return}
+  try{await post(BLOCK_URL,Object.assign({},creds,{message,minutes}));await blockState()}
+  catch(e){$('blockHint').textContent=deniedErr(e)?'The server refused the admin password.':'Could not block ('+e.message+').'}
+};
+$('blockOff').onclick=async()=>{
+  const creds=adminCreds();
+  if(!creds){$('blockHint').textContent='Open the page with the admin password first.';return}
+  try{await post(BLOCK_URL,Object.assign({},creds,{clear:true}));await blockState()}
+  catch(e){$('blockHint').textContent=deniedErr(e)?'The server refused the admin password.':'Could not unblock ('+e.message+').'}
+};
+blockState();
+
 $('open').onclick=load;
 $('reload').onclick=load;
 $('forget').onclick=()=>{saveKey('');$('key').value='';$('hint').textContent='The password is no longer stored on this device.'};
