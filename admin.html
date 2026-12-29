@@ -122,7 +122,7 @@ function spark(vals,color){
 }
 function barRows(rows){
   if(!rows.length)return '<div class="card">No data yet.</div>';
-  return '<div class="bars">'+rows.map(r=>'<div class="brow"><span class="name" title="'+esc(r.name)+'">'+esc(r.name)+'</span><span class="track"><span class="fill" style="display:block;width:'+Math.max(1,Math.min(100,r.pct)).toFixed(1)+'%"></span></span><span class="val">'+esc(r.text)+'</span></div>').join('')+'</div>';
+  return '<div class="bars">'+rows.map(r=>'<div class="brow"><span class="name" title="'+esc(r.name)+'">'+esc(r.name)+'</span><span class="track"><span class="fill" style="display:block;width:'+(r.pct>0?Math.max(1.5,Math.min(100,r.pct)).toFixed(1):'0')+'%"></span></span><span class="val">'+esc(r.text)+'</span></div>').join('')+'</div>';
 }
 async function post(url,body){
   const res=await fetch(url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
@@ -234,9 +234,10 @@ function vtCard(u){
   const modeBlock='<section><h3>Where the tests come from</h3>'+table(['Mode','Tests','Avg speed','Avg accuracy'],
     modes.map(r=>[esc(MODE_NAMES[r.m]||r.m),num(r.o.n),num(r.o.w/r.o.n)+' wpm',pct(r.o.a/r.o.n)]))+'</section>';
   const buyKeys=Object.keys(buys).sort((x,y)=>(buys[y]||0)-(buys[x]||0));
-  const buyBlock='<section><h3>Purchases</h3>'+table(['Item','Coins','Bought'],
-    buyKeys.map(k=>[esc(buyLabel(k)),num(buyPrice(k)),when(buys[k])]))+
-    '<p class="sparktxt">'+(buyKeys.length?num(spent)+' coins spent of '+num(earned)+' earned':'Nothing bought yet')+'</p></section>';
+  const buyBlock='<section><h3>Purchases</h3>'+(buyKeys.length?
+    table(['Item','Coins','Bought'],buyKeys.map(k=>[esc(buyLabel(k)),num(buyPrice(k)),when(buys[k])]))+
+      '<p class="sparktxt">'+num(spent)+' coins spent of '+num(earned)+' earned</p>'
+    :'<div class="card">Nothing bought yet.</div>')+'</section>';
   const lastTests=h.slice(-12).reverse();
   const testBlock='<section><h3>Last tests</h3>'+table(['When','Mode','Speed','Accuracy','Coins','Length'],
     lastTests.map(x=>[when(x.t),esc(MODE_NAMES[x.mode]||x.mode||'-'),num(x.wpm)+' wpm',pct(x.acc),x.coins?('+'+num(x.coins)+(x.bx?' 2x':'')):'-',
