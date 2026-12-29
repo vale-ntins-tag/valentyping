@@ -95,9 +95,9 @@ async function load(){
   try{
     const j=await post(VT,key);
     const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
-    $('vt').innerHTML=table(['Person','Last sync','Tests','Best wpm','Accuracy','Coins','Streak','Today','Badges'],
+    $('vt').innerHTML=table(['Person','Last sync','Tests','Best wpm','Accuracy','Coins','Streak','Badges'],
       users.map(u=>{const s=vtSummary(u.data||u.stats||u);
-        return [esc(u.name),when(u.updated),num(s.tests),num(s.best),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.coins),num(s.streak),s.todayMin+' min',num(s.badges)]}));
+        return [esc(u.name),when(u.updated),num(s.tests),num(s.best),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.coins),num(s.streak),num(s.badges)]}));
     out.push('Valentyping: '+users.length+' '+(users.length===1?'person':'people'));
   }catch(e){$('vt').innerHTML='<div class="card err">'+esc(e.message==='key'?'Wrong key.':'Could not load Valentyping ('+e.message+').')+'</div>'}
   try{
