@@ -274,7 +274,7 @@ function timedWordCount(){
   const sec=testSecs();
   const last=state.history.filter(x=>x.mode==='timed').slice(-1)[0];
   const wpm=(last&&last.wpm>10)?last.wpm:(S().targetWpm||30);
-  return Math.min(500,Math.max(20,Math.ceil(sec*wpm/60*1.6)+8));
+  return Math.min(500,Math.max(20,Math.ceil(sec*wpm/60*1.35)+6));
 }
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
@@ -288,6 +288,8 @@ function newLesson(){
   text=words.join(' ').split('');
   pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
   const box=$('textBox');box.innerHTML='';spans=[];
+  box.classList.toggle('timed',isTimed());
+  box.scrollTop=0;
   box.style.fontFamily=S().font;
   words.forEach((w,i)=>{
     const ws=document.createElement('span');ws.className='w';
@@ -317,6 +319,11 @@ function mark(){
     if(keyEls[m.k])keyEls[m.k].classList.add('next');
     if(side&&keyEls[side])keyEls[side].classList.add('next');
     if(m.a&&keyEls.AltGr)keyEls.AltGr.classList.add('next');
+  }
+  const box2=$('textBox');
+  if(box2&&box2.classList.contains('timed')&&!done){
+    const cur=spans[pos+wrong.length];
+    if(cur){const lh=cur.offsetHeight||32;if(cur.offsetTop+lh>box2.scrollTop+box2.clientHeight)box2.scrollTop=cur.offsetTop+lh-box2.clientHeight}
   }
   const note=$('shiftNote');
   if(S().shiftHint&&side)note.textContent='Use the '+(side==='ShiftLeft'?'LEFT':'RIGHT')+' Shift';

@@ -11,7 +11,8 @@ main{max-width:980px;margin:0 auto;padding:24px 20px}
 .metrics b{font-size:26px;color:#fff;font-weight:600;margin-right:6px}
 .metrics i{font-style:normal;font-size:13px}
 .up{color:#f3d2a8}.down{color:#ff5a5a}
-#textBox{font-family:Consolas,Menlo,"DejaVu Sans Mono",monospace;font-size:28px;line-height:1.65;outline:none;padding:6px 10px;border-radius:8px;min-height:150px;color:#8f7f80}
+#textBox{font-family:Consolas,Menlo,"DejaVu Sans Mono",monospace;font-size:28px;line-height:1.65;outline:none;padding:6px 10px;border-radius:8px;min-height:150px;color:#8f7f80;position:relative}
+#textBox.timed{max-height:8.6em;overflow:hidden}
 #textBox .w{display:inline-block;white-space:nowrap}
 #textBox span.c{position:relative}
 #textBox .ok{color:#f0e8e8}
@@ -31,7 +32,7 @@ main{max-width:980px;margin:0 auto;padding:24px 20px}
 .k.home::after{content:"";width:12px;height:2px;background:#8a7173;margin-top:2px;border-radius:2px}
 #shiftNote{text-align:center;color:#9a8788;font-size:13px;min-height:18px}
 .hidden{display:none!important}
-#panel,#dataPanel{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+#panel,#dataPanel,#profilePanel{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:40}
 .card{background:#363636;border:1px solid #52292f;border-radius:12px;padding:22px 26px;max-width:480px;width:92%}
 .card h2{margin-top:0;color:#eee}
 .row{display:block;margin:12px 0}
@@ -111,8 +112,8 @@ nav{align-items:center}
 .timer{display:flex;align-items:baseline;gap:8px;margin:0 10px 12px;color:#b9a6a7;font-size:13px}
 .timer b{font-size:22px;color:#fff}
 .timer .tlive{margin-left:auto;color:#9a8788}
-.cal{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;gap:4px;margin:8px 0 6px}
-.cal .cell{display:block;width:13px;height:13px;border-radius:3px;background:#241114;border:1px solid #34191d}
+.cal{display:grid;grid-template-rows:repeat(7,15px);grid-auto-flow:column;gap:5px;margin:10px 0 6px}
+.cal .cell{display:block;width:15px;height:15px;border-radius:3px;background:#241114;border:1px solid #34191d}
 .cal .cell.l1{background:#4a1c22;border-color:#5a2028}
 .cal .cell.l2{background:#7a2530;border-color:#8a2a36}
 .cal .cell.l3{background:#a52b38;border-color:#b3262f}
@@ -167,8 +168,8 @@ nav{align-items:center}
   #kb{padding:8px;margin-top:10px}
   .timer{margin:0 0 8px}
   .card{padding:18px 16px}
-  .cal{grid-template-rows:repeat(7,11px);gap:3px}
-  .cal .cell{width:11px;height:11px}
+  .cal{grid-template-rows:repeat(7,12px);gap:4px}
+  .cal .cell{width:12px;height:12px}
   .set .top label{min-width:0}
   #statsView .cards div{min-width:0;flex:1 1 40%}
 }
