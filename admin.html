@@ -11,12 +11,10 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe
 main{max-width:1100px;margin:0 auto;padding:26px 18px 60px}
 h1{font-size:20px;color:var(--strong);margin:0 0 4px}
 h2{font-size:15px;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin:30px 0 10px}
-p.lead{color:var(--muted);font-size:13px;margin:0 0 18px}
-.keybar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
-input{background:#241114;color:#eee;border:1px solid #5a2e35;border-radius:6px;padding:9px 11px;font:inherit;flex:1 1 260px}
-button{background:#34191d;color:#ddd;border:1px solid var(--line);border-radius:6px;padding:9px 14px;font:inherit;cursor:pointer}
+p.lead{color:var(--muted);font-size:13px;margin:0 0 14px;max-width:70ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+button{background:#34191d;color:#ddd;border:1px solid var(--line);border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
 button:hover{background:#442128}
-button.ghost{background:none;color:var(--muted)}
 table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13.5px;background:var(--panel);border-radius:10px;overflow:hidden}
 th,td{padding:9px 11px;text-align:right;border-bottom:1px solid #3a2024}
 th:first-child,td:first-child{text-align:left;color:var(--strong)}
@@ -27,18 +25,15 @@ td.num{font-variant-numeric:tabular-nums}
 .err{color:#ff8a8a}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
 .card{background:var(--panel);border:1px solid #3a2024;border-radius:10px;padding:14px 16px;color:var(--muted);font-size:13px}
+.card b{color:var(--strong)}
 @media(max-width:640px){th,td{padding:7px 8px;font-size:12px}main{padding:18px 10px 50px}}
 </style>
 </head>
 <body>
 <main>
   <h1>Admin: people's stats</h1>
-  <p class="lead">Valentyping and Vorld. Only works with the admin key.</p>
-  <div class="keybar">
-    <input id="key" type="password" placeholder="Admin key" autocomplete="current-password" spellcheck="false">
-    <button id="go">Load</button>
-    <button id="forget" class="ghost">Forget key</button>
-  </div>
+  <p class="lead">This page uses the account you are signed in with on Valentyping and Vorld. It only opens for the people allowed to see it, and the server checks that, not this page.</p>
+  <div class="bar"><button id="go">Reload</button></div>
   <p id="msg"></p>
   <h2>Valentyping</h2>
   <div id="vt"><div class="card">Not loaded yet.</div></div>
@@ -48,7 +43,8 @@ td.num{font-variant-numeric:tabular-nums}
 <script>
 const VT='https://valentyping-sync.v-bargstaedt.workers.dev/admin';
 const VD='https://vorld-sync.v-bargstaedt.workers.dev/admin';
-const KEY='vt.admin.key';
+const VT_ACC='valentyping.sync';
+const VD_ACC='vorld.sync.v1';
 const $=id=>document.getElementById(id);
 const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const num=n=>n==null||isNaN(n)?'-':Math.round(n).toLocaleString();
@@ -56,6 +52,7 @@ const when=t=>{if(!t)return '-';const d=new Date(t);const mins=Math.round((Date.
   if(mins<1)return 'just now';if(mins<60)return mins+' min ago';if(mins<1440)return Math.round(mins/60)+' h ago';
   return d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
 function dayStart(t){const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
+function readAcc(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function vtSummary(state){
   const h=(state&&state.history)||[];
   const accs=h.slice(-50).map(x=>x.acc).filter(x=>typeof x==='number');
@@ -63,10 +60,8 @@ function vtSummary(state){
   const d=new Date(dayStart(Date.now()));
   if(!days.has(d.getTime()))d.setDate(d.getDate()-1);
   let streak=0;while(days.has(d.getTime())){streak++;d.setDate(d.getDate()-1)}
-  const today=dayStart(Date.now());
-  const todayMs=h.filter(x=>x.t>=today).reduce((s,x)=>s+(x.ms||0),0);
   return{tests:h.length,best:Math.max(0,...h.map(x=>x.wpm||0)),acc:accs.length?accs.reduce((a,b)=>a+b,0)/accs.length:null,
-    coins:(state&&state.coins)||0,streak,todayMin:Math.round(todayMs/60000),badges:((state&&state.badges)||[]).length};
+    coins:(state&&state.coins)||0,streak,badges:((state&&state.badges)||[]).length};
 }
 function vdSummary(stats){
   const q=(stats&&stats.quizzes)||{};let right=0,total=0,countries=0;
@@ -81,41 +76,52 @@ function table(head,rows){
   return '<div class="tw"><table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
     rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(i?' class="num"':'')+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
-async function post(url,key){
-  const res=await fetch(url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({key,adminKey:key})});
-  if(res.status===401)throw new Error('key');
+async function post(url,body){
+  const res=await fetch(url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
+  if(res.status===401)throw new Error('denied');
   if(!res.ok)throw new Error('http '+res.status);
   return res.json();
 }
+function note(where,text){$('msg').textContent=$('msg').textContent?$('msg').textContent+' | '+where+': '+text:where+': '+text}
 async function load(){
-  const key=$('key').value.trim();
-  if(!key){$('msg').textContent='Enter the admin key.';return}
-  localStorage.setItem(KEY,key);
-  $('msg').className='';$('msg').textContent='Loading...';
-  const out=[];
-  try{
-    const j=await post(VT,key);
-    const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
-    $('vt').innerHTML=table(['Person','Last sync','Tests','Best wpm','Accuracy','Coins','Streak','Badges'],
-      users.map(u=>{const s=vtSummary(u.data||u.stats||u);
-        return [esc(u.name),when(u.updated),num(s.tests),num(s.best),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.coins),num(s.streak),num(s.badges)]}));
-    out.push('Valentyping: '+users.length+' '+(users.length===1?'person':'people'));
-  }catch(e){$('vt').innerHTML='<div class="card err">'+esc(e.message==='key'?'Wrong key.':'Could not load Valentyping ('+e.message+').')+'</div>'}
-  try{
-    const j=await post(VD,key);
-    const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
-    $('vd').innerHTML=table(['Person','Last sync','Rounds','Accuracy','Countries practised','Routes won','Perfect routes'],
-      users.map(u=>{const s=vdSummary(u.stats||{});
-        return [esc(u.name),when(u.updated),num(s.runs),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.countries),num(s.routesWon),num(s.perfect)]}));
-    out.push('Vorld: '+users.length+' '+(users.length===1?'person':'people'));
-  }catch(e){$('vd').innerHTML='<div class="card err">'+esc(e.message==='key'?'Wrong key.':'Could not load Vorld ('+e.message+').')+'</div>'}
-  $('msg').textContent=out.join(' | ');
+  $('msg').className='';$('msg').textContent='';
+  const vtAcc=readAcc(VT_ACC), vdAcc=readAcc(VD_ACC);
+  // Valentyping: the account stores {name, pass}; Vorld stores {name, key} (the derived key).
+  if(vtAcc&&vtAcc.name&&vtAcc.pass){
+    $('vt').innerHTML='<div class="card">Loading...</div>';
+    try{
+      const j=await post(VT,{name:vtAcc.name,pass:vtAcc.pass});
+      const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+      $('vt').innerHTML=table(['Person','Last sync','Tests','Best wpm','Accuracy','Coins','Streak','Badges'],
+        users.map(u=>{const s=vtSummary(u.data||u.stats||u);
+          return [esc(u.name),when(u.updated),num(s.tests),num(s.best),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.coins),num(s.streak),num(s.badges)]}));
+      note('Valentyping',users.length+' '+(users.length===1?'person':'people')+' (as '+vtAcc.name+')');
+    }catch(e){
+      $('vt').innerHTML='<div class="card err">'+esc(e.message==='denied'?'This Valentyping account is not allowed to see the stats.':'Could not load Valentyping ('+e.message+').')+'</div>';
+      note('Valentyping',e.message==='denied'?'not allowed':'failed');
+    }
+  }else{
+    $('vt').innerHTML='<div class="card">Not signed in to Valentyping on this device. Open <b>Valentyping</b>, connect your name and passphrase under <b>Data</b>, then reload this page.</div>';
+  }
+  if(vdAcc&&vdAcc.name&&vdAcc.key){
+    $('vd').innerHTML='<div class="card">Loading...</div>';
+    try{
+      const j=await post(VD,{name:vdAcc.name,key:vdAcc.key});
+      const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+      $('vd').innerHTML=table(['Person','Last sync','Rounds','Accuracy','Countries practised','Routes won','Perfect routes'],
+        users.map(u=>{const s=vdSummary(u.stats||{});
+          return [esc(u.name),when(u.updated),num(s.runs),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.countries),num(s.routesWon),num(s.perfect)]}));
+      note('Vorld',users.length+' '+(users.length===1?'person':'people')+' (as '+vdAcc.name+')');
+    }catch(e){
+      $('vd').innerHTML='<div class="card err">'+esc(e.message==='denied'?'This Vorld account is not allowed to see the stats.':'Could not load Vorld ('+e.message+').')+'</div>';
+      note('Vorld',e.message==='denied'?'not allowed':'failed');
+    }
+  }else{
+    $('vd').innerHTML='<div class="card">Not signed in to Vorld on this device. Open <b>Vorld</b>, connect your name and passphrase under <b>Stats &rarr; Cloud sync</b>, then reload this page.</div>';
+  }
 }
 $('go').onclick=load;
-$('forget').onclick=()=>{localStorage.removeItem(KEY);$('key').value='';$('msg').textContent='Key forgotten.'};
-$('key').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
-const saved=localStorage.getItem(KEY);
-if(saved){$('key').value=saved;load()}
+load();
 </script>
 </body>
 </html>
