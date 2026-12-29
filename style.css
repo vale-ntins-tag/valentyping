@@ -318,6 +318,8 @@ body[data-layout="compact"] #kb{padding:8px;margin-top:10px}
 body[data-layout="compact"] .k{height:34px;min-width:34px;font-size:11px}
 body[data-layout="compact"] #tabs{margin-bottom:10px}
 @media(max-width:700px){
+  body[data-layout="focus"] #tabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  body[data-layout="focus"] #tabs::-webkit-scrollbar{display:none}
   body[data-layout="focus"] #textBox{font-size:23px;padding:3vh 6px}
   body[data-layout="focus"] #tabs{margin-bottom:3vh}
   body[data-layout="wide"] #textBox{font-size:21px}
