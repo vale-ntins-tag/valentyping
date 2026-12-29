@@ -502,7 +502,7 @@ const BADGES=[
  {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:4000,ring:'#6bd6ff'},
  {id:'nova',name:'Nova',glyph:'\ud83c\udf1f',price:8000,ring:'#ffd166'},
  {id:'nebula',name:'Nebula',glyph:'\ud83c\udf0c',price:16000,ring:'#b388ff'},
- {id:'legend',name:'Legend',glyph:'\u269c',price:32000,ring:'#ff5a7a'}
+ {id:'legend',name:'Legend',glyph:'\ud83c\udfc5',price:32000,ring:'#ff5a7a'}
 ];
 const FLAME='<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 0-6.2 6.6-6.2 11.6a6.2 6.2 0 0 0 12.4 0C18.2 8.6 12 2 12 2z"/><path class="in" d="M12 9.6c0 0-2.6 3.1-2.6 5.2a2.6 2.6 0 0 0 5.2 0C14.6 12.7 12 9.6 12 9.6z"/></svg>';
 const THEMES=[

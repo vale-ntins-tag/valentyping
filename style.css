@@ -267,7 +267,7 @@ body[data-theme="paper"]{
   --warm:#f6e7c8; --warm2:#f0dcb4; --on-warm:#2a1a10;
   --text:#332c26; --strong:#1b1714; --strong2:#241f1b; --input-text:#2c2622;
   --muted:#6f6359; --muted2:#7d7268; --muted3:#8a7f75; --dim:#b0a79d;
-  --untyped:#a2968b; --typed:#1b1714; --cur:#f3d3cb; --cur-ink:#2a1a10;
+  --untyped:#8b8076; --typed:#1b1714; --cur:#f3d3cb; --cur-ink:#2a1a10;
   --key:#ebe3d6; --key-l:#c08a7a; --key-r:#b5705e;
   --cal1:#e2d6c2; --cal2:#e8bfb4; --cal3:#dd9484; --cal4:#c0392b;
   --card:#fffdf8; --toast-ink:#5a2a1a; --danger:#a03024; --danger-line:#c08a7a;
@@ -300,10 +300,10 @@ body[data-theme="paper"]{
 .lay.p-compact i:nth-child(4){width:64%}
 
 /* layouts */
-body[data-layout="focus"] main{max-width:760px;padding-top:4vh}
+body[data-layout="focus"] main{max-width:760px;padding-top:2vh}
 body[data-layout="focus"] .metrics,body[data-layout="focus"] #lbar{display:none}
-body[data-layout="focus"] #tabs{justify-content:center;border-bottom:none;margin-bottom:6vh}
-body[data-layout="focus"] #textBox{font-size:32px;line-height:1.7;padding:6vh 10px}
+body[data-layout="focus"] #tabs{justify-content:center;border-bottom:none;margin-bottom:2vh}
+body[data-layout="focus"] #textBox{font-size:32px;line-height:1.7;padding:2vh 10px 3vh}
 body[data-layout="focus"] #hint{text-align:center}
 body[data-layout="wide"] main{max-width:1240px}
 body[data-layout="wide"] #textBox{font-size:30px}
