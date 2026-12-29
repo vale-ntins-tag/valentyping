@@ -585,6 +585,7 @@ function updateTimer(now){
   el.innerHTML='<b>'+Math.ceil(left)+'</b><small>s left</small><span class="tlive">'+wpm.toFixed(0)+' wpm - '+acc.toFixed(0)+'%</span>';
 }
 function startTimed(now){
+  const hint=$('hint');if(hint)hint.textContent='Esc = new test.';
   timedEnd=now+testSecs()*1000;
   if(timedTimer)clearInterval(timedTimer);
   timedTimer=setInterval(()=>{
