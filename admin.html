@@ -6,37 +6,86 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Admin | Valentyping &amp; Vorld</title>
 <style>
-:root{--bg:#1d1214;--panel:#2b171a;--line:#52292f;--text:#d8cfcf;--muted:#9a8788;--accent:#ff6b6b;--strong:#fff}
+:root{--bg:#1d1214;--panel:#2b171a;--panel2:#241417;--line:#52292f;--text:#d8cfcf;--muted:#9a8788;--accent:#ff6b6b;--strong:#fff;--ok:#5fd08a;--warn:#f5c542}
+*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Arial,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:26px 18px 60px}
+main{max-width:1080px;margin:0 auto;padding:26px 18px 70px}
 h1{font-size:20px;color:var(--strong);margin:0 0 4px}
-h2{font-size:15px;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin:30px 0 10px}
-p.lead{color:var(--muted);font-size:13px;margin:0 0 14px;max-width:70ch}
-.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+h2{font-size:15px;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin:32px 0 10px}
+h3{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:18px 0 8px;font-weight:600}
+p.lead{color:var(--muted);font-size:13px;margin:0 0 14px;max-width:74ch}
+p.lead b{color:var(--strong)}
 button{background:#34191d;color:#ddd;border:1px solid var(--line);border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
 button:hover{background:#442128}
-table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13.5px;background:var(--panel);border-radius:10px;overflow:hidden}
-th,td{padding:9px 11px;text-align:right;border-bottom:1px solid #3a2024}
+button.ghost{background:transparent;color:var(--muted)}
+input[type=password]{background:#180e10;border:1px solid var(--line);border-radius:6px;color:var(--strong);padding:9px 11px;font:inherit;min-width:250px;flex:1 1 250px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.bar label{color:var(--muted);font-size:12.5px;display:flex;gap:6px;align-items:center}
+.authbox{background:var(--panel);border:1px solid #3a2024;border-radius:10px;padding:14px;margin:0 0 6px}
+.authbox .hint{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #3a2024}
 th:first-child,td:first-child{text-align:left;color:var(--strong)}
 th{color:var(--muted);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
 tbody tr:last-child td{border-bottom:none}
-td.num{font-variant-numeric:tabular-nums}
-#msg{color:var(--muted);font-size:13px;min-height:18px;margin:6px 0 0}
+td.num,th.num{font-variant-numeric:tabular-nums}
+#msg{color:var(--muted);font-size:13px;min-height:18px;margin:8px 0 0}
 .err{color:#ff8a8a}
-.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;background:var(--panel);border:1px solid #3a2024}
 .card{background:var(--panel);border:1px solid #3a2024;border-radius:10px;padding:14px 16px;color:var(--muted);font-size:13px}
 .card b{color:var(--strong)}
-@media(max-width:640px){th,td{padding:7px 8px;font-size:12px}main{padding:18px 10px 50px}}
+.person{background:var(--panel);border:1px solid #3a2024;border-radius:12px;padding:16px 18px;margin:0 0 14px}
+.phead{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;border-bottom:1px solid #3a2024;padding-bottom:10px;margin-bottom:4px}
+.phead .who{font-size:15px;color:var(--strong);font-weight:600}
+.phead .who span{font-weight:400;color:var(--muted);font-size:12.5px}
+.phead .sync{color:var(--muted);font-size:12.5px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:12px 0 4px}
+.kpi{background:var(--panel2);border:1px solid #3a2024;border-radius:8px;padding:9px 11px}
+.kpi span{display:block;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px}
+.kpi b{display:block;color:var(--strong);font-size:15.5px;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi small{color:var(--muted);font-size:11px;display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+.spark{width:100%;height:52px;display:block;background:var(--panel2);border:1px solid #3a2024;border-radius:8px}
+.sparktxt{color:var(--muted);font-size:11.5px;margin:4px 0 0}
+.daybars{display:flex;gap:4px;align-items:flex-end;height:64px;background:var(--panel2);border:1px solid #3a2024;border-radius:8px;padding:6px 8px}
+.daybars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.daybars i{display:block;background:var(--accent);border-radius:2px 2px 0 0;min-height:1px}
+.daybars span{position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+.daywrap{margin-bottom:18px}
+.bars{display:grid;gap:6px}
+.brow{display:grid;grid-template-columns:120px 1fr 64px;gap:8px;align-items:center;font-size:12.5px}
+.brow .track{background:#180e10;border-radius:4px;height:9px;overflow:hidden}
+.brow .fill{height:100%;background:linear-gradient(90deg,#ff6b6b,#f5c542)}
+.brow .val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.brow .name{color:var(--strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin:0 4px 4px 0}
+.pill.on{border-color:var(--ok);color:var(--ok)}
+.pill.off{border-color:#4a2a2e;color:#8d7375}
+.muted{color:var(--muted)}
+@media(max-width:640px){th,td{padding:7px 8px;font-size:12px}main{padding:18px 10px 60px}}
 </style>
 </head>
 <body>
 <main>
   <h1>Admin: people's stats</h1>
-  <p class="lead">This page uses the account you are signed in with on Valentyping and Vorld. It only opens for the people allowed to see it, and the server checks that, not this page.</p>
-  <div class="bar"><button id="go">Reload</button></div>
+  <p class="lead">Everything both sites have stored about each person, read-only. Open it with the <b>admin password</b> from any account or with no account at all, or with the <b>valentin</b> account signed in on this device. The server checks the password, not this page. Passphrases and their hashes are never sent here.</p>
+
+  <div class="authbox">
+    <div class="bar">
+      <input id="key" type="password" placeholder="Admin password" autocomplete="off" spellcheck="false">
+      <button id="open">Open</button>
+      <button id="forget" class="ghost">Forget</button>
+      <button id="reload" class="ghost">Reload</button>
+    </div>
+    <label><input type="checkbox" id="remember" checked> Remember the password on this device</label>
+    <p class="hint" id="hint"></p>
+  </div>
   <p id="msg"></p>
+
   <h2>Valentyping</h2>
   <div id="vt"><div class="card">Not loaded yet.</div></div>
+
   <h2>Vorld</h2>
   <div id="vd"><div class="card">Not loaded yet.</div></div>
 </main>
@@ -45,36 +94,35 @@ const VT='https://valentyping-sync.v-bargstaedt.workers.dev/admin';
 const VD='https://vorld-sync.v-bargstaedt.workers.dev/admin';
 const VT_ACC='valentyping.sync';
 const VD_ACC='vorld.sync.v1';
+const KEY_STORE='vp.admin.key.v1';
 const $=id=>document.getElementById(id);
 const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const num=n=>n==null||isNaN(n)?'-':Math.round(n).toLocaleString();
-const when=t=>{if(!t)return '-';const d=new Date(t);const mins=Math.round((Date.now()-t)/60000);
-  if(mins<1)return 'just now';if(mins<60)return mins+' min ago';if(mins<1440)return Math.round(mins/60)+' h ago';
-  return d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+const num=n=>n==null||isNaN(n)?'-':Math.round(n).toLocaleString('en-GB');
+const pct=n=>n==null||isNaN(n)?'-':n.toFixed(1)+'%';
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const DAY=86400000;
 function dayStart(t){const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
+function when(t){if(!t)return '-';const mins=Math.round((Date.now()-t)/60000);
+  if(mins<1)return 'just now';if(mins<60)return mins+' min ago';if(mins<1440)return Math.round(mins/60)+' h ago';
+  const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+function shortDay(t){return new Date(t).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
+function dur(ms){const m=Math.round((ms||0)/60000);if(m<60)return m+' min';const h=Math.floor(m/60);return h+' h '+(m%60)+' min'}
 function readAcc(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
-function vtSummary(state){
-  const h=(state&&state.history)||[];
-  const accs=h.slice(-50).map(x=>x.acc).filter(x=>typeof x==='number');
-  const days=new Set(h.map(x=>dayStart(x.t)));
-  const d=new Date(dayStart(Date.now()));
-  if(!days.has(d.getTime()))d.setDate(d.getDate()-1);
-  let streak=0;while(days.has(d.getTime())){streak++;d.setDate(d.getDate()-1)}
-  return{tests:h.length,best:Math.max(0,...h.map(x=>x.wpm||0)),acc:accs.length?accs.reduce((a,b)=>a+b,0)/accs.length:null,
-    coins:(state&&state.coins)||0,streak,badges:((state&&state.badges)||[]).length};
-}
-function vdSummary(stats){
-  const q=(stats&&stats.quizzes)||{};let right=0,total=0,countries=0;
-  Object.keys(q).forEach(c=>{let any=false;Object.values(q[c]||{}).forEach(cell=>{right+=cell.right||0;total+=cell.total||0;if(cell.total)any=true});if(any)countries++});
-  const r=(stats&&stats.routes)||{};
-  return{runs:(stats&&stats.runs)||0,acc:total?100*right/total:null,countries,right,total,
-    routesWon:((r.country&&r.country.won)||0)+((r.capital&&r.capital.won)||0),
-    perfect:((r.country&&r.country.perfect)||0)+((r.capital&&r.capital.perfect)||0)};
-}
-function table(head,rows){
-  if(!rows.length)return '<div class="card">Nobody has synced yet.</div>';
-  return '<div class="tw"><table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+function table(head,rows,cls){
+  if(!rows.length)return '<div class="card">No data yet.</div>';
+  return '<div class="tw"><table class="'+(cls||'')+'"><thead><tr>'+head.map((h,i)=>'<th'+(i?' class="num"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
     rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(i?' class="num"':'')+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function kpi(label,value,sub){return '<div class="kpi"><span>'+esc(label)+'</span><b>'+value+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>'}
+function spark(vals,color){
+  if(!vals.length)return '<div class="card">No tests yet.</div>';
+  const w=300,h=52,min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),span=(max-min)||1,n=vals.length;
+  const pts=vals.map((v,i)=>{const x=n===1?w/2:1+(i/(n-1))*(w-2);const y=h-2-((v-min)/span)*(h-6);return x.toFixed(1)+','+y.toFixed(1)}).join(' ');
+  return '<svg class="spark" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function barRows(rows){
+  if(!rows.length)return '<div class="card">No data yet.</div>';
+  return '<div class="bars">'+rows.map(r=>'<div class="brow"><span class="name" title="'+esc(r.name)+'">'+esc(r.name)+'</span><span class="track"><span class="fill" style="display:block;width:'+Math.max(1,Math.min(100,r.pct)).toFixed(1)+'%"></span></span><span class="val">'+esc(r.text)+'</span></div>').join('')+'</div>';
 }
 async function post(url,body){
   const res=await fetch(url,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
@@ -82,45 +130,304 @@ async function post(url,body){
   if(!res.ok)throw new Error('http '+res.status);
   return res.json();
 }
-function note(where,text){$('msg').textContent=$('msg').textContent?$('msg').textContent+' | '+where+': '+text:where+': '+text}
-async function load(){
-  $('msg').className='';$('msg').textContent='';
-  const vtAcc=readAcc(VT_ACC), vdAcc=readAcc(VD_ACC);
-  // Valentyping: the account stores {name, pass}; Vorld stores {name, key} (the derived key).
-  if(vtAcc&&vtAcc.name&&vtAcc.pass){
-    $('vt').innerHTML='<div class="card">Loading...</div>';
-    try{
-      const j=await post(VT,{name:vtAcc.name,pass:vtAcc.pass});
-      const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
-      $('vt').innerHTML=table(['Person','Last sync','Tests','Best wpm','Accuracy','Coins','Streak','Badges'],
-        users.map(u=>{const s=vtSummary(u.data||u.stats||u);
-          return [esc(u.name),when(u.updated),num(s.tests),num(s.best),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.coins),num(s.streak),num(s.badges)]}));
-      note('Valentyping',users.length+' '+(users.length===1?'person':'people')+' (as '+vtAcc.name+')');
-    }catch(e){
-      $('vt').innerHTML='<div class="card err">'+esc(e.message==='denied'?'This Valentyping account is not allowed to see the stats.':'Could not load Valentyping ('+e.message+').')+'</div>';
-      note('Valentyping',e.message==='denied'?'not allowed':'failed');
-    }
-  }else{
-    $('vt').innerHTML='<div class="card">Not signed in to Valentyping on this device. Open <b>Valentyping</b>, connect your name and passphrase under <b>Data</b>, then reload this page.</div>';
-  }
-  if(vdAcc&&vdAcc.name&&vdAcc.key){
-    $('vd').innerHTML='<div class="card">Loading...</div>';
-    try{
-      const j=await post(VD,{name:vdAcc.name,key:vdAcc.key});
-      const users=(j.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
-      $('vd').innerHTML=table(['Person','Last sync','Rounds','Accuracy','Countries practised','Routes won','Perfect routes'],
-        users.map(u=>{const s=vdSummary(u.stats||{});
-          return [esc(u.name),when(u.updated),num(s.runs),s.acc==null?'-':s.acc.toFixed(1)+'%',num(s.countries),num(s.routesWon),num(s.perfect)]}));
-      note('Vorld',users.length+' '+(users.length===1?'person':'people')+' (as '+vdAcc.name+')');
-    }catch(e){
-      $('vd').innerHTML='<div class="card err">'+esc(e.message==='denied'?'This Vorld account is not allowed to see the stats.':'Could not load Vorld ('+e.message+').')+'</div>';
-      note('Vorld',e.message==='denied'?'not allowed':'failed');
-    }
-  }else{
-    $('vd').innerHTML='<div class="card">Not signed in to Vorld on this device. Open <b>Vorld</b>, connect your name and passphrase under <b>Stats &rarr; Cloud sync</b>, then reload this page.</div>';
-  }
+function note(text){$('msg').textContent=text}
+
+// ---------- Valentyping ----------
+const BADGE_NAMES={starter:'Starter',ember:'Ember',bolt:'Bolt',crown:'Crown',laurel:'Laurel',diamond:'Diamond',nova:'Nova',nebula:'Nebula',legend:'Legend'};
+const THEME_NAMES={ember:'Ember',midnight:'Midnight',forest:'Forest',grape:'Grape',mono:'Mono',paper:'Paper'};
+const LAYOUT_NAMES={classic:'Classic',focus:'Focus',wide:'Wide',compact:'Compact'};
+const GLOW_NAMES={ember:'Ember',ice:'Ice',lime:'Lime',violet:'Violet',gold:'Gold',rainbow:'Rainbow'};
+const GLOWFX_NAMES={steady:'Steady',pulse:'Pulse',ripple:'Ripple',neon:'Neon',comet:'Comet'};
+const CURSORFX_NAMES={steady:'Steady',pulse:'Pulse',neon:'Neon',comet:'Comet',rainbow:'Rainbow'};
+const PRICES={badge:{starter:0,ember:150,bolt:400,crown:900,laurel:2000,diamond:4000,nova:8000,nebula:16000,legend:32000},
+  theme:{ember:0,midnight:300,forest:300,grape:400,mono:250,paper:600},
+  layout:{classic:0,focus:450,wide:450,compact:350},
+  glow:{ember:0,ice:150,lime:150,violet:200,gold:250,rainbow:450},
+  glowfx:{steady:0,pulse:200,ripple:300,neon:400,comet:500},
+  cursorfx:{steady:0,pulse:150,neon:250,comet:350,rainbow:450},
+  booster:{},freeze:{}};
+const MODE_NAMES={guided:'Guided',timed:'Test',words:'Words',mixed:'Text + numbers',symbols:'Symbols',numbers:'Numbers',quotes:'Quotes',custom:'Custom text'};
+function buyLabel(k){
+  const i=String(k).indexOf(':'),t=i<0?String(k):String(k).slice(0,i),id=i<0?'':String(k).slice(i+1);
+  if(t==='booster')return 'Double coins booster';
+  if(t==='freeze')return 'Streak freeze';
+  const names={badge:BADGE_NAMES,theme:THEME_NAMES,layout:LAYOUT_NAMES,glow:GLOW_NAMES,glowfx:GLOWFX_NAMES,cursorfx:CURSORFX_NAMES}[t];
+  const kind={badge:'Badge',theme:'Theme',layout:'Layout',glow:'Glow colour',glowfx:'Glow effect',cursorfx:'Cursor'}[t];
+  return kind?kind+': '+((names&&names[id])||id):String(k);
 }
-$('go').onclick=load;
+function buyPrice(k){
+  const i=String(k).indexOf(':'),t=i<0?String(k):String(k).slice(0,i),id=i<0?'':String(k).slice(i+1);
+  if(t==='booster')return 40;
+  if(t==='freeze')return 60;
+  const p=PRICES[t];return p&&p[id]!=null?p[id]:0;
+}
+function vtAgg(h){
+  const letters={},pairs={},modes={},days={};
+  h.forEach(x=>{
+    const l=x.l||{};Object.keys(l).forEach(ch=>{const a=l[ch];if(!a)return;const o=letters[ch]||(letters[ch]={n:0,e:0,ms:0,t:0});o.n+=a[0]||0;o.e+=a[1]||0;o.ms+=a[2]||0;o.t+=a[3]||0});
+    const p=x.p||{};Object.keys(p).forEach(k=>{const a=p[k];if(!a)return;const o=pairs[k]||(pairs[k]={n:0,e:0,ms:0});o.n+=a[0]||0;o.e+=a[1]||0;o.ms+=a[2]||0});
+    const m=x.mode||'?';const mm=modes[m]||(modes[m]={n:0,w:0,a:0});mm.n++;mm.w+=x.wpm||0;mm.a+=x.acc||0;
+    const d=dayStart(x.t);days[d]=(days[d]||0)+1;
+  });
+  return {letters,pairs,modes,days};
+}
+function vtCard(u){
+  const st=u.data||{};
+  const h=(st.history||[]).slice().sort((a,b)=>a.t-b.t);
+  const last=h.slice(-20),last40=h.slice(-40);
+  const a=vtAgg(h);
+  const typed=h.reduce((n,x)=>n+(x.ms||0),0);
+  const dayKeys=Object.keys(a.days).map(Number).sort((x,y)=>x-y);
+  const streakDays=new Set(dayKeys);(st.frozenDays||[]).forEach(t=>streakDays.add(dayStart(t)));
+  const today=dayStart(Date.now());
+  // current streak: frozen days bridge a single missed day, exactly like the site does
+  let streak=0,dcur=new Date(streakDays.has(today)?today:today-DAY);
+  while(streakDays.has(dcur.getTime())){streak++;dcur=new Date(dcur.getTime()-DAY)}
+  // longest streak, counting bridged days as days too
+  const allDays=Array.from(streakDays).sort((x,y)=>x-y);
+  let longest=0,run=0,prev=null;
+  allDays.forEach(k=>{if(prev!=null&&Math.round((k-prev)/DAY)===1)run++;else run=1;if(run>longest)longest=run;prev=k});
+  const todayTests=a.days[today]||0;
+  const earned=st.earned||0,buys=st.buys||{};
+  const spent=Object.keys(buys).reduce((n,k)=>n+buyPrice(k),0);
+  const coins=st.coins||0;
+  const boostLeft=Math.max(0,(st.boosterUntil||0)-Date.now());
+  const p=st.profile||{};
+  const freezesBought=Object.keys(buys).filter(k=>k.indexOf('freeze:')===0).length;
+  const freezesLeft=Math.max(0,freezesBought-(st.frozenDays||[]).length);
+  const kpis=[
+    kpi('Tests',num(h.length),todayTests?todayTests+' today':''),
+    kpi('Typed time',dur(typed),''),
+    kpi('Best speed',num(Math.max.apply(null,[0].concat(h.map(x=>x.wpm||0))))+' wpm',''),
+    kpi('Avg speed',last.length?num(avg(last.map(x=>x.wpm||0)))+' wpm':'-','last '+last.length),
+    kpi('Avg accuracy',last.length?pct(avg(last.map(x=>x.acc||0))):'-','last '+last.length),
+    kpi('Coins',num(coins),num(earned)+' earned'),
+    kpi('Spent',num(spent),Object.keys(buys).length+' items'),
+    kpi('Streak',num(streak)+' d','longest '+num(longest)+' d'),
+    kpi('Freezes',num(freezesLeft)+' held',freezesBought+' bought'),
+    kpi('Booster',boostLeft?'on':'off',boostLeft?dur(boostLeft)+' left':(st.boosterBoughtAt?'again '+shortDay((st.boosterBoughtAt||0)+7*DAY):''))
+  ].join('');
+  const wpmVals=last40.map(x=>x.wpm||0),accVals=last40.map(x=>x.acc||0);
+  const sparkBlock='<div class="grid2">'+
+    '<section><h3>Speed, last '+wpmVals.length+' tests</h3>'+spark(wpmVals,'#ff6b6b')+
+      '<p class="sparktxt">'+(wpmVals.length?'low '+num(Math.min.apply(null,wpmVals))+' · avg '+num(avg(wpmVals))+' · high '+num(Math.max.apply(null,wpmVals))+' wpm':'')+'</p></section>'+
+    '<section><h3>Accuracy, last '+accVals.length+' tests</h3>'+spark(accVals,'#5fd08a')+
+      '<p class="sparktxt">'+(accVals.length?'low '+pct(Math.min.apply(null,accVals))+' · avg '+pct(avg(accVals))+' · high '+pct(Math.max.apply(null,accVals)):'')+'</p></section>'+
+  '</div>';
+  // tests per day, last 14 days
+  const days=[];for(let i=13;i>=0;i--){const t=dayStart(Date.now())-i*DAY;days.push({t,n:a.days[t]||0})}
+  const maxDay=Math.max(1,Math.max.apply(null,days.map(x=>x.n)));
+  const dayBars='<div class="daywrap"><h3>Tests per day, last 14 days</h3><div class="daybars">'+
+    days.map(x=>'<div title="'+shortDay(x.t)+': '+x.n+' tests"><i style="height:'+(x.n?Math.max(4,(x.n/maxDay)*100):1)+'%"></i><span>'+new Date(x.t).getDate()+'</span></div>').join('')+
+    '</div></div>';
+  const letters=Object.keys(a.letters).map(k=>{const o=a.letters[k];const wpm=(o.t&&o.ms>0)?12000/(o.ms/o.t):null;const err=o.n+o.e?100*o.e/(o.n+o.e):null;
+    return{ch:k.toUpperCase(),n:o.n+o.e,wpm,err}}).filter(r=>r.n>=15).sort((x,y)=>(x.wpm||0)-(y.wpm||0)).slice(0,8);
+  const pairs=Object.keys(a.pairs).map(k=>{const o=a.pairs[k];const wpm=(o.ms&&o.n>0)?12000/(o.ms/o.n):null;const err=o.n?100*o.e/o.n:null;
+    return{ch:k.replace(/ /g,'␣'),n:o.n,wpm,err}}).filter(r=>r.n>=10).sort((x,y)=>(x.wpm||0)-(y.wpm||0)).slice(0,8);
+  const letterBlock='<div class="grid2">'+
+    '<section><h3>Slowest letters</h3>'+table(['Key','Keystrokes','Speed','Errors'],
+      letters.map(r=>[esc(r.ch),num(r.n),r.wpm?num(r.wpm)+' wpm':'-',r.err==null?'-':pct(r.err)]))+'</section>'+
+    '<section><h3>Slowest letter pairs</h3>'+table(['Pair','Typed','Speed','Errors'],
+      pairs.map(r=>[esc(r.ch),num(r.n),r.wpm?num(r.wpm)+' wpm':'-',r.err==null?'-':pct(r.err)]))+'</section>'+
+  '</div>';
+  const modes=Object.keys(a.modes).map(m=>({m,o:a.modes[m]})).sort((x,y)=>y.o.n-x.o.n);
+  const modeBlock='<section><h3>Where the tests come from</h3>'+table(['Mode','Tests','Avg speed','Avg accuracy'],
+    modes.map(r=>[esc(MODE_NAMES[r.m]||r.m),num(r.o.n),num(r.o.w/r.o.n)+' wpm',pct(r.o.a/r.o.n)]))+'</section>';
+  const buyKeys=Object.keys(buys).sort((x,y)=>(buys[y]||0)-(buys[x]||0));
+  const buyBlock='<section><h3>Purchases</h3>'+table(['Item','Coins','Bought'],
+    buyKeys.map(k=>[esc(buyLabel(k)),num(buyPrice(k)),when(buys[k])]))+
+    '<p class="sparktxt">'+(buyKeys.length?num(spent)+' coins spent of '+num(earned)+' earned':'Nothing bought yet')+'</p></section>';
+  const lastTests=h.slice(-12).reverse();
+  const testBlock='<section><h3>Last tests</h3>'+table(['When','Mode','Speed','Accuracy','Coins','Length'],
+    lastTests.map(x=>[when(x.t),esc(MODE_NAMES[x.mode]||x.mode||'-'),num(x.wpm)+' wpm',pct(x.acc),x.coins?('+'+num(x.coins)+(x.bx?' 2x':'')):'-',
+      x.sec?x.sec+' s':(x.chars?num(x.chars)+' ch':'-')]))+'</section>';
+  const equipped=['Badge: '+((BADGE_NAMES[p.badge])||p.badge||'-'),
+    'Theme: '+((THEME_NAMES[p.theme])||p.theme||'-'),
+    'Layout: '+((LAYOUT_NAMES[p.layout])||p.layout||'-'),
+    'Glow: '+((GLOW_NAMES[p.glow])||p.glow||'-'),
+    'Effect: '+((GLOWFX_NAMES[p.glowfx])||p.glowfx||'-'),
+    'Cursor: '+((CURSORFX_NAMES[p.cursorfx])||p.cursorfx||'-')].map(t=>'<span class="pill">'+esc(t)+'</span>').join('');
+  const sets=st.settings||{};
+  const settings=['Target '+num(sets.targetWpm)+' wpm',
+    'Word list '+num(sets.listSize)+' words',
+    'Language '+(sets.lang==='en'?'English':'German'),
+    'Letters unlocked '+num(sets.allKeys?30:st.unlockK),
+    'Test '+num(sets.testSec)+' s',
+    'Errors: '+esc(sets.errorMode||'-'),
+    'Shift rule '+(sets.shiftRule?'on':'off')].map(t=>'<span class="pill">'+esc(t)+'</span>').join('');
+  return '<div class="person"><div class="phead"><div class="who">'+esc(u.name)+(p.name?' <span>('+esc(p.name)+')</span>':'')+'</div>'+
+    '<div class="sync">Last sync '+when(u.updated)+'</div></div>'+
+    '<div class="kpis">'+kpis+'</div>'+
+    '<section><h3>Equipped</h3><div>'+equipped+'</div></section>'+
+    '<section><h3>Settings in use</h3><div>'+settings+'</div></section>'+
+    sparkBlock+dayBars+letterBlock+modeBlock+buyBlock+testBlock+'</div>';
+}
+function vtOverview(users){
+  return table(['Person','Last sync','Tests','Today','Best wpm','Avg wpm','Avg accuracy','Coins','Spent','Streak'],
+    users.map(u=>{
+      const st=u.data||{},h=st.history||[];
+      const last=h.slice(-20),today=dayStart(Date.now());
+      const todayN=h.filter(x=>dayStart(x.t)===today).length;
+      const a=vtAgg(h),dayKeys=Object.keys(a.days).map(Number);
+      const set=new Set(dayKeys);(st.frozenDays||[]).forEach(t=>set.add(t));
+      let d=new Date(set.has(today)?today:today-DAY),n=0;
+      while(set.has(d.getTime())){n++;d=new Date(d.getTime()-DAY)}
+      const spent=Object.keys(st.buys||{}).reduce((x,k)=>x+buyPrice(k),0);
+      return [esc(u.name),when(u.updated),num(h.length),num(todayN),
+        num(Math.max.apply(null,[0].concat(h.map(x=>x.wpm||0)))),
+        last.length?num(avg(last.map(x=>x.wpm||0))):'-',
+        last.length?pct(avg(last.map(x=>x.acc||0))):'-',
+        num(st.coins||0),num(spent),num(n)+' d'];
+    }));
+}
+
+// ---------- Vorld ----------
+const VMODES=[['flag-country','Flag to country'],['flag-capital','Flag to capital'],['country-capital','Country to capital'],['map-country','Map to country'],['map-capital','Map to capital']];
+let COUNTRY_NAMES={};
+function vdTally(cells){
+  let right=0,total=0;
+  Object.keys(cells||{}).forEach(m=>{const c=cells[m];if(!c)return;right+=c.right||0;total+=c.total||0});
+  return {right,total};
+}
+function vdCard(u){
+  const s=u.stats||{},q=s.quizzes||{},routes=s.routes||{};
+  let right=0,total=0,countries=0;
+  const perCountry=[];
+  Object.keys(q).forEach(id=>{
+    const all=vdTally(q[id]);if(!all.total)return;
+    right+=all.right;total+=all.total;countries++;
+    perCountry.push({id,name:COUNTRY_NAMES[id]||id,right:all.right,total:all.total,pct:100*all.right/all.total,cells:q[id]});
+  });
+  const rc=(routes.country||{}),rk=(routes.capital||{});
+  const kpis=[
+    kpi('Rounds',num(s.runs||0),''),
+    kpi('Answers',num(right)+' / '+num(total),''),
+    kpi('Accuracy',total?pct(100*right/total):'-',''),
+    kpi('Countries tried',num(countries),'of 195'),
+    kpi('Routes won',num((rc.won||0)+(rk.won||0)),(rc.won||0)+' country · '+(rk.won||0)+' capital'),
+    kpi('Perfect routes',num((rc.perfect||0)+(rk.perfect||0)),'shortest path')
+  ].join('');
+  const modeRows=VMODES.map(([id,label])=>{
+    let r=0,t=0;Object.keys(q).forEach(c=>{const cell=(q[c]||{})[id];if(cell){r+=cell.right;t+=cell.total}});
+    return {id,label,r,t};
+  });
+  const modeBlock='<section><h3>Accuracy per question type</h3>'+barRows(modeRows.map(m=>({name:m.label,pct:m.t?100*m.r/m.t:0,text:m.t?pct(100*m.r/m.t)+' ('+m.r+'/'+m.t+')':'not tried'})))+'</section>';
+  const tried=perCountry.slice().sort((a,b)=>a.pct-b.pct);
+  const weak=tried.filter(c=>c.total>=3).slice(0,10);
+  const strong=tried.slice(-6).reverse();
+  const row=c=>[esc(c.name),num(c.total),num(c.right),pct(c.pct)];
+  const countryBlock='<div class="grid2">'+
+    '<section><h3>Weakest countries</h3>'+table(['Country','Answers','Right','Accuracy'],weak.map(row))+'</section>'+
+    '<section><h3>Strongest countries</h3>'+table(['Country','Answers','Right','Accuracy'],strong.map(row))+'</section>'+
+  '</div>';
+  const modeDetail=VMODES.map(([id,label])=>{
+    let r=0,t=0;Object.keys(q).forEach(c=>{const cell=(q[c]||{})[id];if(cell){r+=cell.right;t+=cell.total}});
+    return [esc(label),num(t),num(r),t?pct(100*r/t):'-'];
+  });
+  const modeTable='<section><h3>By question type</h3>'+table(['Type','Answers','Right','Accuracy'],modeDetail)+'</section>';
+  return '<div class="person"><div class="phead"><div class="who">'+esc(u.name)+'</div><div class="sync">Last sync '+when(u.updated)+'</div></div>'+
+    '<div class="kpis">'+kpis+'</div>'+modeBlock+countryBlock+modeTable+'</div>';
+}
+function vdOverview(users){
+  return table(['Person','Last sync','Rounds','Answers','Accuracy','Countries','Routes won','Perfect'],
+    users.map(u=>{
+      const s=u.stats||{},q=s.quizzes||{},r=s.routes||{};
+      let right=0,total=0,countries=0;
+      Object.keys(q).forEach(id=>{const t=vdTally(q[id]);if(t.total){right+=t.right;total+=t.total;countries++}});
+      const rc=r.country||{},rk=r.capital||{};
+      return [esc(u.name),when(u.updated),num(s.runs||0),num(right)+' / '+num(total),total?pct(100*right/total):'-',num(countries),
+        num((rc.won||0)+(rk.won||0)),num((rc.perfect||0)+(rk.perfect||0))];
+    }));
+}
+
+// ---------- auth + load ----------
+function storedKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
+function saveKey(k){try{if(k)localStorage.setItem(KEY_STORE,k);else localStorage.removeItem(KEY_STORE)}catch(e){}}
+async function fetchBoth(creds){
+  const out={vt:null,vd:null};
+  const tasks=[
+    post(VT,creds).then(j=>{out.vt=j}).catch(e=>{out.vt=e}),
+    post(VD,creds).then(j=>{out.vd=j}).catch(e=>{out.vd=e})
+  ];
+  await Promise.all(tasks);
+  return out;
+}
+function deniedErr(e){return e&&e.message==='denied'}
+async function load(){
+  note('');$('vt').innerHTML='<div class="card">Loading...</div>';$('vd').innerHTML='<div class="card">Loading...</div>';
+  const typed=$('key').value.trim();
+  const key=typed||storedKey();
+  let mode='',creds=null;
+  if(key){mode='key';creds={adminKey:key}}
+  else{
+    const vtAcc=readAcc(VT_ACC),vdAcc=readAcc(VD_ACC);
+    // The account signed in on this device still works, as before.
+    if(vtAcc&&vtAcc.name&&vtAcc.pass&&vdAcc&&vdAcc.name&&vdAcc.key){
+      // Two different bodies per worker, so ask each separately below.
+      mode='account';
+    }else if(vtAcc&&vtAcc.name&&vtAcc.pass){mode='account-vt'}
+    else if(vdAcc&&vdAcc.name&&vdAcc.key){mode='account-vd'}
+  }
+  if(!mode){
+    $('hint').textContent='Type the admin password and press Open.';
+    $('vt').innerHTML='<div class="card">Waiting for the admin password.</div>';
+    $('vd').innerHTML='<div class="card">Waiting for the admin password.</div>';
+    return;
+  }
+  let vtRes=null,vdRes=null;
+  if(mode==='key'){
+    const r=await fetchBoth({adminKey:key});
+    vtRes=r.vt;vdRes=r.vd;
+  }else{
+    const vtAcc=readAcc(VT_ACC),vdAcc=readAcc(VD_ACC);
+    const p1=(vtAcc&&vtAcc.name&&vtAcc.pass&&mode!=='account-vd')?post(VT,{name:vtAcc.name,pass:vtAcc.pass}).catch(e=>e):null;
+    const p2=(vdAcc&&vdAcc.name&&vdAcc.key&&mode!=='account-vt')?post(VD,{name:vdAcc.name,key:vdAcc.key}).catch(e=>e):null;
+    const both=await Promise.all([p1,p2]);
+    vtRes=both[0];vdRes=both[1];
+  }
+  const bothDenied=(vtRes instanceof Error)&&(vdRes instanceof Error)&&deniedErr(vtRes)&&deniedErr(vdRes);
+  if(bothDenied){
+    if(mode==='key'){$('hint').textContent='That password was not accepted.';note('Wrong admin password.')}
+    else{note('The account signed in on this device is not allowed to see the stats. Use the admin password instead.')}
+    $('vt').innerHTML='<div class="card err">Not opened.</div>';
+    $('vd').innerHTML='<div class="card err">Not opened.</div>';
+    return;
+  }
+  if(mode==='key'){
+    saveKey($('remember').checked?key:'');
+    $('hint').textContent='Opened with the admin password.'+($('remember').checked?' It is remembered on this device.':'');
+    $('key').value='';
+  }else{
+    $('hint').textContent='Opened with the account signed in on this device. The admin password works from any account too.';
+  }
+  // Valentyping
+  if(vtRes instanceof Error){
+    $('vt').innerHTML='<div class="card err">'+esc(deniedErr(vtRes)?'The server refused access.':'Could not load Valentyping ('+vtRes.message+').')+'</div>';
+  }else{
+    const users=(vtRes.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+    $('vt').innerHTML=users.length?(vtOverview(users)+users.map(vtCard).join('')):'<div class="card">Nobody has synced yet.</div>';
+  }
+  // Vorld
+  if(vdRes instanceof Error){
+    $('vd').innerHTML='<div class="card err">'+esc(deniedErr(vdRes)?'The server refused access.':'Could not load Vorld ('+vdRes.message+').')+'</div>';
+  }else{
+    const users=(vdRes.users||[]).slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+    if(users.length){
+      try{
+        const res=await fetch('../Vorld/countries.json',{cache:'force-cache'});
+        if(res.ok){const list=await res.json();list.forEach(c=>{COUNTRY_NAMES[c.id]=c.name})}
+      }catch(e){}
+      $('vd').innerHTML=vdOverview(users)+users.map(vdCard).join('');
+    }else $('vd').innerHTML='<div class="card">Nobody has synced yet.</div>';
+  }
+  const vn=(vtRes.users||[]).length,dn=(vdRes.users||[]).length;
+  if(!(vtRes instanceof Error)&&!(vdRes instanceof Error))note('Loaded '+vn+' Valentyping '+(vn===1?'person':'people')+' and '+dn+' Vorld '+(dn===1?'person':'people')+'.');
+}
+$('open').onclick=load;
+$('reload').onclick=load;
+$('forget').onclick=()=>{saveKey('');$('key').value='';$('hint').textContent='The password is no longer stored on this device.'};
+$('key').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+$('remember').checked=!!storedKey();
 load();
 </script>
 </body>
