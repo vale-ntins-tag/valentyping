@@ -10,6 +10,8 @@
 <header>
   <h1 id="logo" aria-label="Valentyping"></h1>
   <nav>
+    <span id="streak" class="streak"></span>
+    <button id="btnProfile" class="prof" title="Profile, coins and badges"><span id="profBadge"></span><span id="profName">Profile</span></button>
     <button id="btnNew" title="New lesson (Esc)">New lesson</button>
     <button id="btnSettings">Settings</button>
     <button id="btnData">Data</button>
@@ -27,6 +29,7 @@
   </section>
 
   <div id="lbar"></div>
+  <div id="timer" class="timer hidden"></div>
   <section id="statsView" class="hidden"></section>
   <section id="textBox" tabindex="0" aria-label="Typing text"></section>
   <input id="touchIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1">
@@ -35,6 +38,13 @@
   <section id="kb"></section>
   <p id="shiftNote"></p>
 </main>
+
+<div id="profilePanel" class="hidden">
+  <div class="card wide">
+    <div id="profileBody"></div>
+    <button id="closeProfile">Close</button>
+  </div>
+</div>
 
 <div id="panel" class="hidden">
   <div class="card wide">
@@ -63,9 +73,11 @@
   </div>
 </div>
 
-<script src="words.js?v=2026-12-29"></script>
-<script src="words_en.js?v=2026-12-29"></script>
-<script src="quotes.js?v=2026-12-29"></script>
-<script src="app.js?v=2026-12-29"></script>
+<div id="toast"></div>
+
+<script src="words.js?v=2026-12-29b"></script>
+<script src="words_en.js?v=2026-12-29b"></script>
+<script src="quotes.js?v=2026-12-29b"></script>
+<script src="app.js?v=2026-12-29b"></script>
 </body>
 </html>

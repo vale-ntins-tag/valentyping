@@ -4,11 +4,11 @@ const KEY='valentyping.v1';
 const defaults={settings:{
   mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,pairDrill:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
   shiftRule:true,shiftHint:true,showNext:false,errorMode:'stop',spaceSkips:false,
-  font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all'
-},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0};
+  font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all',testSec:30
+},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter'},coins:0,badges:['starter'],walletAt:0};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({name:'',badge:'starter'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),walletAt:s.walletAt||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -98,6 +98,7 @@ function updateUnlock(){
   return added;
 }
 function buildPool(){
+  const timed=S().mode==='timed';
   const guided=S().mode==='guided',K=S().allKeys?ORDER.length:UK();
   const un=new Set(ORDER.slice(0,K));
   const ALL=wordsAll();
@@ -121,7 +122,7 @@ function buildPool(){
     words=words.concat(extra);
   }
   focusLetter=null;
-  if(guided||S().focusWeak){
+  if(!timed&&(guided||S().focusWeak)){
     let best=2;
     ORDER.slice(0,K).forEach(k=>{const c=letterConf[k];if(c!==null&&c!==undefined&&c<1&&c<best){best=c;focusLetter=k}});
     if(!focusLetter&&guided){for(let i=K-1;i>=0;i--){const c=letterConf[ORDER[i]];if(c===null||c===undefined){focusLetter=ORDER[i];break}}}
@@ -147,7 +148,7 @@ function buildPool(){
       }
     }
   }
-  const focus=guided||S().focusWeak;
+  const focus=!timed&&(guided||S().focusWeak);
   const cum=[];let tot=0;
   const nW=words.length,ws=[],cls=[],sums=[0,0,0];
   words.forEach((w,wi)=>{
@@ -202,8 +203,8 @@ function paraToken(){
   if(r<0.85)return '§ '+N()+' Abs. '+(1+Math.floor(Math.random()*4));
   return '§ '+N()+' '+rnd(['BGB','StGB','GG','HGB','ZPO']);
 }
-function tokens(n){
-  const m=S().mode,out=[];
+function tokens(n,mo){
+  const m=mo||S().mode,out=[];
   if(m==='numbers'){for(let i=0;i<n;i++){const len=2+Math.floor(Math.random()*5);out.push(S().benford?benfordNum(len):digits(len))}return out}
   if(m==='quotes'){
     const Q=(window.QUOTES||[]).filter(q=>S().quoteSet==='all'||q[0]===S().quoteSet);
@@ -265,14 +266,25 @@ let wrong=[],text=[],spans=[],pos=0,started=false,startT=0,lastT=0,activeMs=0,to
 // A pause longer than this is not practice time: it is capped out of the test duration.
 const IDLE_CAP=2500;
 function tick(now){const dt=now-lastT;if(dt>0)activeMs+=Math.min(dt,IDLE_CAP);lastT=now}
+// ---- General test (timed): full word list, fixed length, one clock for the whole test
+let timedTimer=null,timedEnd=0;
+function isTimed(){return S().mode==='timed'}
+function testSecs(){return +S().testSec||30}
+function timedWordCount(){
+  const sec=testSecs();
+  const last=state.history.filter(x=>x.mode==='timed').slice(-1)[0];
+  const wpm=(last&&last.wpm>10)?last.wpm:(S().targetWpm||30);
+  return Math.min(500,Math.max(20,Math.ceil(sec*wpm/60*1.6)+8));
+}
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
 function pairKey(i){const a=text[i-1],b=text[i];if(a&&b&&/^[a-zäöüß]$/i.test(a)&&/^[a-zäöüß]$/i.test(b))return(a+b).toLowerCase();return null}
 const shiftDown={ShiftLeft:false,ShiftRight:false};
 let view='practice';
 function newLesson(){
+  if(timedTimer){clearInterval(timedTimer);timedTimer=null}
   P=pool();const added=updateUnlock();buildPool();renderBar(added);
-  const words=tokens(S().words);
+  const words=tokens(isTimed()?timedWordCount():S().words,isTimed()?'words':null);
   text=words.join(' ').split('');
   pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
   const box=$('textBox');box.innerHTML='';spans=[];
@@ -287,6 +299,9 @@ function newLesson(){
     box.appendChild(ws);box.appendChild(document.createTextNode(' '));
   });
   mark();
+  const hint=$('hint');
+  if(hint)hint.textContent=isTimed()?'Press any key to start the '+testSecs()+' s test. Esc = new test.':'Click here and start typing. Esc = new lesson.';
+  updateTimer(performance.now());
 }
 function prewarm(){
   const f=()=>{try{if(S().mode==='guided'){applyLang();const K=S().allKeys?ORDER.length:UK();const ALL=wordsAll(),ck=(isEn()?'en':'de')+'|'+(K+1);if(K<ORDER.length&&!GC[ck]){const un=new Set(ORDER.slice(0,K+1));const lk=w=>{let n=0;for(const ch of w.toLowerCase())if(!un.has(ch))n++;return n};let g=ALL.filter(w=>lk(w)===0);if(g.length<150)g=g.concat(ALL.slice(0,20000).filter(w=>lk(w)===1).slice(0,300));GC[ck]=g}}}catch(e){}};
@@ -343,7 +358,8 @@ function onKeyDown(e){
   e.preventDefault();
   if(done)return;
   const now=performance.now();
-  if(!started){started=true;startT=now;lastT=now;activeMs=0;prewarm()}
+  if(isTimed()&&started)updateTimer(now);
+  if(!started){started=true;startT=now;lastT=now;activeMs=0;prewarm();if(isTimed())startTimed(now)}
   const exp=text[pos];
   // space skips the rest of the word
   if(e.key===' '&&exp!==' '&&S().spaceSkips&&pos>0&&text[pos-1]!==' '){
@@ -394,18 +410,26 @@ function onKeyDown(e){
 function onKeyUp(e){if(e.code==='ShiftLeft'||e.code==='ShiftRight'){shiftDown[e.code]=false;keyEls[e.code].classList.remove('press')}}
 
 function finish(now){
+  if(done)return;
   done=true;mark();
-  const ms=Math.max(activeMs,500),min=ms/60000;
+  if(timedTimer){clearInterval(timedTimer);timedTimer=null}
+  // the general test is measured by its clock; a lesson is measured by the time you actually typed
+  const ms=isTimed()?Math.min(Math.max(now-startT,500),testSecs()*1000):Math.max(activeMs,500),min=ms/60000;
   const wpm=(correct/5)/min;
-  const acc=100*(total-errors)/total;
+  const acc=total?100*(total-errors)/total:0;
   const score=Math.round(wpm*Math.pow(acc/100,3)*100);
   const prev=state.history[state.history.length-1];
-  const ent={t:Date.now(),wpm:+wpm.toFixed(1),acc:+acc.toFixed(2),score,chars:text.length,ms:Math.round(ms),mode:S().mode,l:les};
+  const chars=isTimed()?Math.max(pos,1):text.length;
+  const ent={t:Date.now(),wpm:+wpm.toFixed(1),acc:+acc.toFixed(2),score,chars,ms:Math.round(ms),mode:S().mode,l:les};
+  if(isTimed())ent.sec=testSecs();
   if(Object.keys(lesP).length)ent.p=lesP;
   state.history.push(ent);
   if(state.history.length>2000)state.history.shift();
   const old=state.history[state.history.length-301];if(old&&old.p)delete old.p;
-  autoAdjust();render(prev);
+  const gain=coinsFor(ent);
+  if(gain>0){state.coins=(state.coins||0)+gain;state.walletAt=Date.now();ent.coins=gain}
+  autoAdjust();render(prev);renderProfile();
+  if(gain>0)toast('+'+gain+' coin'+(gain===1?'':'s')+' · '+(state.coins||0)+' total');
   if(view==='practice')newLesson();
   // saving and syncing run after the next lesson is already on screen, so there is no pause between tests
   setTimeout(()=>{save();pushSoon()},0);
@@ -436,7 +460,9 @@ function typingMs(x){
 }
 function durMs(x){
   if(!x)return 0;
-  const ms=x.ms||0,act=typingMs(x);
+  const ms=x.ms||0;
+  if(x.sec)return Math.min(ms,x.sec*1000+500); // a timed test is as long as its clock
+  const act=typingMs(x);
   if(act>0)return ms>act*1.5+8000?Math.max(act,500):ms;
   const chars=x.chars||0;
   return Math.min(ms,Math.max(chars*2500+8000,2000));
@@ -458,8 +484,110 @@ function render(prev){
   delta($('dScore'),prev?last.score-prev.score:null,'',0);
 }
 
+
+// ---- Profile, coins, badges, streak
+const BADGES=[
+ {id:'starter',name:'Starter',glyph:'\u2328',price:0,ring:'#8a7173'},
+ {id:'ember',name:'Ember',glyph:'\ud83d\udd25',price:150,ring:'#ff6b6b'},
+ {id:'bolt',name:'Bolt',glyph:'\u26a1',price:400,ring:'#f5c542'},
+ {id:'crown',name:'Crown',glyph:'\ud83d\udc51',price:900,ring:'#f0b429'},
+ {id:'laurel',name:'Laurel',glyph:'\ud83c\udfc6',price:2000,ring:'#c98bff'},
+ {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:4000,ring:'#6bd6ff'}
+];
+const FLAME='<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 0-6.2 6.6-6.2 11.6a6.2 6.2 0 0 0 12.4 0C18.2 8.6 12 2 12 2z"/><path class="in" d="M12 9.6c0 0-2.6 3.1-2.6 5.2a2.6 2.6 0 0 0 5.2 0C14.6 12.7 12 9.6 12 9.6z"/></svg>';
+function escA(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function badgeById(id){const b=BADGES.filter(x=>x.id===id)[0];return b||BADGES[0]}
+function prof(){if(!state.profile)state.profile={name:'',badge:'starter'};return state.profile}
+function ownsBadge(id){return (state.badges||['starter']).indexOf(id)>=0}
+function badgeHtml(b,small){
+  return '<span class="badge'+(small?' sm':'')+'" style="box-shadow:0 0 0 2px '+b.ring+';border-color:'+b.ring+'">'+b.glyph+'</span>';
+}
+function streakInfo(){
+  const days=new Set(state.history.map(x=>dayStartOf(x.t)));
+  const t0=todayStart();const d=new Date(t0);
+  if(!days.has(t0))d.setDate(d.getDate()-1);
+  let n=0;while(days.has(d.getTime())){n++;d.setDate(d.getDate()-1)}
+  return{days:n,today:days.has(t0)};
+}
+// Coins pay for quality, not for volume: accuracy has to be 85% or better, and the payout scales
+// with speed relative to the current target, so grinding slow or sloppy tests earns almost nothing.
+function coinsFor(ent){
+  const acc=ent.acc||0;
+  if(acc<85)return 0;
+  const q=Math.min(1,Math.max(0,(acc-85)/15));
+  const sp=Math.min(1.5,Math.max(0,(ent.wpm||0)/(S().targetWpm||30)));
+  return Math.round(sp*q*10);
+}
+function renderProfile(){
+  const p=prof(),s=streakInfo();
+  const pb=$('profBadge');if(pb)pb.innerHTML=badgeHtml(badgeById(p.badge),true);
+  const pn=$('profName');if(pn)pn.textContent=p.name||'Profile';
+  const st=$('streak');
+  if(st){st.innerHTML=FLAME+'<b>'+s.days+'</b>';
+    st.title=s.days?(s.days+' day'+(s.days===1?'':'s')+' in a row'+(s.today?'':' - nothing typed yet today')):'Type one test to start a streak';
+    st.classList.toggle('faded',s.days>0&&!s.today)}
+}
+let toastT=null;
+function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2000)}
+function openProfile(){
+  const p=prof(),s=streakInfo(),coins=state.coins||0;
+  let html='<h2>Profile</h2>';
+  html+='<div class="profrow">'+badgeHtml(badgeById(p.badge))+
+    '<div style="flex:1"><label class="plabel">Profile name</label><input id="pName" maxlength="24" placeholder="Your name" value="'+escA(p.name)+'"></div></div>';
+  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Badges</label><b>'+(state.badges||[]).length+' / '+BADGES.length+'</b></div></div>';
+  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 85% accuracy up, and the payout grows with your speed against your target: 10 coins is a clean test at target speed, below 85% accuracy pays nothing.</p>';
+  html+='<h3>Badges</h3><div class="badges">';
+  BADGES.forEach(b=>{
+    const has=ownsBadge(b.id),eq=p.badge===b.id;
+    let btn;
+    if(eq)btn='<button disabled>Equipped</button>';
+    else if(has)btn='<button data-equip="'+b.id+'">Equip</button>';
+    else btn='<button data-buy="'+b.id+'"'+(coins>=b.price?'':' disabled')+'>Buy</button>';
+    html+='<div class="badgecard'+(eq?' eq':'')+'">'+badgeHtml(b)+'<div class="bn">'+b.name+'</div><div class="bp">'+(b.price?b.price+' coins':'Free')+'</div>'+btn+'</div>';
+  });
+  html+='</div>';
+  $('profileBody').innerHTML=html;
+  $('pName').onchange=()=>{prof().name=$('pName').value.trim().slice(0,24);state.walletAt=Date.now();save();renderProfile();pushSoon()};
+  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buy]'),b=>{
+    b.onclick=()=>{
+      const id=b.getAttribute('data-buy'),bd=badgeById(id);
+      if(ownsBadge(id)||(state.coins||0)<bd.price)return;
+      state.coins=(state.coins||0)-bd.price;
+      state.badges=(state.badges||['starter']).concat([id]);
+      prof().badge=id;state.walletAt=Date.now();
+      save();renderProfile();pushSoon();openProfile();
+      toast('Unlocked '+bd.name);
+    };
+  });
+  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-equip]'),b=>{
+    b.onclick=()=>{prof().badge=b.getAttribute('data-equip');state.walletAt=Date.now();save();renderProfile();pushSoon();openProfile()};
+  });
+  $('profilePanel').classList.remove('hidden');
+}
+
+// ---- The general test clock
+function updateTimer(now){
+  const el=$('timer');if(!el)return;
+  if(!isTimed()||view!=='practice'){el.classList.add('hidden');return}
+  el.classList.remove('hidden');
+  if(!started){el.innerHTML='<b>'+testSecs()+'</b><small>s test - start typing</small>';return}
+  const left=Math.max(0,(timedEnd-now)/1000);
+  const mins=(now-startT)/60000;
+  const wpm=mins>0?(correct/5)/mins:0;
+  const acc=total?100*(total-errors)/total:100;
+  el.innerHTML='<b>'+Math.ceil(left)+'</b><small>s left</small><span class="tlive">'+wpm.toFixed(0)+' wpm - '+acc.toFixed(0)+'%</span>';
+}
+function startTimed(now){
+  timedEnd=now+testSecs()*1000;
+  if(timedTimer)clearInterval(timedTimer);
+  timedTimer=setInterval(()=>{
+    const n=performance.now();
+    if(!done&&n>=timedEnd)finish(timedEnd);else updateTimer(n);
+  },100);
+}
+
 // ---- Tabs
-const TABS=[['guided','Guided'],['words','Words'],['mixed','Text + numbers'],['symbols','Symbols'],['numbers','Numbers'],['quotes','Quotes'],['custom','Custom text'],['progress','Progress'],['stats','Statistics']];
+const TABS=[['guided','Guided'],['timed','Test'],['words','Words'],['mixed','Text + numbers'],['symbols','Symbols'],['numbers','Numbers'],['quotes','Quotes'],['custom','Custom text'],['progress','Progress'],['stats','Statistics']];
 function buildTabs(){
   const t=$('tabs');t.innerHTML='';
   TABS.forEach(([id,label])=>{
@@ -478,6 +606,7 @@ function showView(){
   ['metrics','lbar','textBox','hint','kb','shiftNote'].forEach(i=>$(i).classList.toggle('hidden',st||((i==='kb'||i==='shiftNote')&&!S().showKb)));
   $('statsView').classList.toggle('hidden',!st);
   if(view==='stats')renderStats();else if(view==='progress')renderProgress();else{newLesson();if(!COARSE)$('textBox').focus()}
+  updateTimer(performance.now());
   fitKb();
 }
 
@@ -578,6 +707,34 @@ const prog={range:'12w',group:'week'};
 function dayStartOf(t){const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
 function weekStartOf(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
 function fmtDay(t){const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'}
+function calendarHtml(){
+  const mins={};state.history.forEach(x=>{const k=dayStartOf(x.t);mins[k]=(mins[k]||0)+durMs(x)});
+  const t0=todayStart();const d=new Date(t0);
+  d.setDate(d.getDate()-((d.getDay()+6)%7)); // Monday of this week
+  d.setDate(d.getDate()-77);                 // 11 weeks back, 12 columns in total
+  let cells='';
+  for(let i=0;i<84;i++){
+    const k=dayStartOf(d.getTime()),m=mins[k]||0;
+    const lvl=m<=0?0:m<180000?1:m<480000?2:m<900000?3:4;
+    cells+='<i class="cell l'+lvl+'" title="'+fmtDay(k)+': '+(m>0?Math.max(1,Math.round(m/60000))+' min typed':'nothing typed')+'"></i>';
+    d.setDate(d.getDate()+1);
+  }
+  return '<h3>Practice calendar</h3><p class="legend">One square per day, brighter means more time typed. The streak counts days in a row with at least one finished test.</p><div class="cal">'+cells+'</div>';
+}
+function testBlock(){
+  const t=state.history.filter(x=>x.mode==='timed');
+  let html='<h3>General test</h3>';
+  if(!t.length)return html+'<p class="legend">No timed tests yet. Open the Test tab and type for 15, 30 or 60 seconds.</p>';
+  const bySec={};
+  t.forEach(x=>{const k=+x.sec||30;const a=bySec[k]||(bySec[k]={n:0,bw:0,ba:0});a.n++;a.bw=Math.max(a.bw,x.wpm);a.ba=Math.max(a.ba,x.acc)});
+  html+='<div class="cards">';
+  [15,30,60].forEach(k=>{const a=bySec[k];
+    html+='<div><label>'+k+' s</label><b>'+(a?a.bw.toFixed(0)+' wpm':'-')+'</b><i>'+(a?a.n+' test'+(a.n===1?'':'s')+' · best '+a.ba.toFixed(0)+'%':'not tested')+'</i></div>'});
+  html+='</div>';
+  const last=t[t.length-1];
+  html+='<p class="legend">Last test: '+(+last.sec||30)+' s, '+last.wpm.toFixed(1)+' wpm at '+last.acc.toFixed(1)+'% on '+fmtDay(last.t)+'.</p>';
+  return html;
+}
 function renderProgress(){
   const el=$('statsView');
   const days={'4w':28,'12w':84,'26w':182,all:0}[prog.range];
@@ -592,8 +749,9 @@ function renderProgress(){
   if(pts.length>=1){
     const f=pts[0],l=pts[pts.length-1];
     const dW=l.wpm-f.wpm,dA=l.acc-f.acc;
-    html+='<div class="cards"><div><label>Lessons</label><b>'+h.length+'</b></div><div><label>Speed now</label><b>'+l.wpm.toFixed(1)+' wpm</b></div><div><label>Since first '+prog.group+'</label><b>'+(dW>=0?'+':'')+dW.toFixed(1)+' wpm</b></div><div><label>Accuracy now</label><b>'+l.acc.toFixed(1)+'%</b></div><div><label>Since first '+prog.group+'</label><b>'+(dA>=0?'+':'')+dA.toFixed(1)+'%</b></div></div>';
+    html+='<div class="cards"><div><label>Streak</label><b>'+FLAME+' '+streakInfo().days+'</b></div><div><label>Lessons</label><b>'+h.length+'</b></div><div><label>Speed now</label><b>'+l.wpm.toFixed(1)+' wpm</b></div><div><label>Since first '+prog.group+'</label><b>'+(dW>=0?'+':'')+dW.toFixed(1)+' wpm</b></div><div><label>Accuracy now</label><b>'+l.acc.toFixed(1)+'%</b></div><div><label>Since first '+prog.group+'</label><b>'+(dA>=0?'+':'')+dA.toFixed(1)+'%</b></div></div>';
   }
+  html+=calendarHtml();
   html+='<canvas id="pchart" class="pchart"></canvas><p class="legend"><span style="color:#ff6b6b">&#9632;</span> Speed (wpm, left axis) &nbsp; <span style="color:#f5c542">&#9632;</span> Accuracy (%, right axis). Each point is the average of the '+prog.group+'.</p>';
   // slowest letters and pairs
   const la={};h.forEach(x=>{const l=x.l||{};Object.keys(l).forEach(ch=>{if(!/^[a-zäöüß]$/i.test(ch))return;const k=ch.toLowerCase(),a=la[k]||(la[k]=[0,0,0,0]);for(let i=0;i<4;i++)a[i]+=l[ch][i]})});
@@ -608,6 +766,7 @@ function renderProgress(){
     rows.forEach(r=>{t+='<tr><td>'+esc(r.k)+'</td><td>'+(r.n+r.e)+'</td><td>'+r.e+'</td><td>'+r.wpm.toFixed(0)+'</td><td style="text-align:left"><span class="bar" style="width:'+Math.round(90*r.wpm/mx)+'px"></span></td></tr>'});
     return t+'</table><p class="legend">'+note+'</p></div>';
   };
+  html+=testBlock();
   html+='<div class="halves">'+tbl('Slowest letters',letters,'Letters with at least 15 keystrokes in this range.')+tbl('Slowest letter pairs',pairs,'Two letters typed in a row inside a word. Pair data is kept for your last 300 lessons.')+'</div>';
   el.innerHTML=html;
   $('prRange').onchange=e=>{prog.range=e.target.value;renderProgress()};
@@ -677,6 +836,8 @@ const SCHEMA=[
  ['showNext','Highlight the next key','check',0,0,0,'Off by default: the keyboard lights the key you just pressed.'],
  ['errorMode','When I type a wrong key','select',[['stop','Cursor stops until the right key'],['backspace','Show it in red, I must delete it with Backspace'],['continue','Mark it red and move on']],'Backspace mode: wrong letters appear in red in the text and block progress until deleted.'],
  ['spaceSkips','Space skips words','check',0,0,0,'Space in the middle of a word skips the rest of that word.'],
+ ['sec','Test'],
+ ['testSec','Test length','select',[['15','15 seconds'],['30','30 seconds'],['60','60 seconds']],'Length of the general test in the Test tab. The test uses the full word list, not only your unlocked letters, so it measures your overall speed.'],
  ['sec','Appearance'],
  ['font','Font','select',[['Consolas, Menlo, "DejaVu Sans Mono", monospace','Consolas / Menlo / DejaVu Mono'],['"Courier New", monospace','Courier New'],['"Lucida Console", Monaco, monospace','Lucida / Monaco'],['monospace','System monospace']]],
  ['whitespace','Whitespace','select',[['none','No whitespace'],['bar','Bar whitespace'],['bullet','Bullet whitespace']]],
@@ -687,21 +848,34 @@ const SCHEMA=[
  ['volume','Volume','range',0,100,5,''],
  ['dailyGoal','Daily goal (minutes)','range',0,120,5,'A reminder on the page, 0 = not set.']
 ];
+let setSec=0;
 function buildSettings(){
   const b=$('settingsBody');b.innerHTML='';
-  SCHEMA.forEach(r=>{
-    if(r[0]==='sec'){const d=document.createElement('div');d.className='sec';d.textContent=r[1];b.appendChild(d);return}
+  const groups=[];let cur=null;
+  SCHEMA.forEach(r=>{if(r[0]==='sec'){cur={title:r[1],rows:[]};groups.push(cur)}else if(cur)cur.rows.push(r)});
+  if(!groups.length)return;
+  if(setSec<0||setSec>=groups.length)setSec=0;
+  const nav=document.createElement('div');nav.className='setnav';
+  groups.forEach((g,i)=>{
+    const btn=document.createElement('button');btn.textContent=g.title.split(' ')[0];
+    if(i===setSec)btn.className='on';
+    btn.onclick=()=>{setSec=i;buildSettings()};
+    nav.appendChild(btn);
+  });
+  b.appendChild(nav);
+  const body=document.createElement('div');b.appendChild(body);
+  groups[setSec].rows.forEach(r=>{
     const [key,label,type]=r;
     const d=document.createElement('div');d.className='set';
     let inner='';
     if(type==='range'){inner='<div class="top"><label>'+label+'</label><input type="range" id="s_'+key+'" min="'+r[3]+'" max="'+r[4]+'" step="'+r[5]+'"><span class="val" id="v_'+key+'"></span></div>'}
-    else if(type==='check'){inner='<div class="top"><label><input type="checkbox" id="s_'+key+'"> '+label+'</label></div>'}
-    else if(type==='select'){inner='<div class="top"><label>'+label+'</label><select id="s_'+key+'">'+r[3].map(o=>'<option value="'+o[0].replace(/"/g,'&quot;')+'">'+o[1]+'</option>').join('')+'</select></div>'}
+    else if(type==='check'){inner='<div class="top"><label class="chk"><input type="checkbox" id="s_'+key+'"> '+label+'</label></div>'}
+    else if(type==='select'){inner='<div class="top"><label>'+label+'</label><select id="s_'+key+'">'+r[3].map(o=>'<option value="'+String(o[0]).replace(/"/g,'&quot;')+'"'+(String(o[0])===String(S()[key])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'}
     else if(type==='text'){inner='<label>'+label+'</label><textarea id="s_'+key+'"></textarea>'}
     const dsc=type==='select'?r[4]:r[6];if(dsc)inner+='<p>'+dsc+'</p>';
-    d.innerHTML=inner;b.appendChild(d);
+    d.innerHTML=inner;body.appendChild(d);
     const inp=d.querySelector('#s_'+key);
-    inp.value=S()[key];if(type==='check')inp.checked=!!S()[key];
+    if(type==='check')inp.checked=!!S()[key];else inp.value=S()[key];
     const upd=()=>{if(type==='range')$('v_'+key).textContent=inp.value};upd();
     inp.addEventListener(type==='range'||type==='text'?'input':'change',()=>{
       S()[key]=type==='check'?inp.checked:type==='range'?+inp.value:inp.value;state.settingsAt=Date.now();syncDirty=true;upd();save();
@@ -726,7 +900,9 @@ function mergeState(a,b){
   hist.sort((x,y)=>x.t-y.t);while(hist.length>2000)hist.shift();
   for(let i=0;i<hist.length-300;i++)if(hist[i].p)delete hist[i].p;
   const sa=a.settingsAt||0,sb=b.settingsAt||0;const useB=sa!==sb?sb>sa:(b.history||[]).length>(a.history||[]).length;
-  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0)};
+  // the wallet (coins, badges, profile) comes from whichever device changed it last, so spending is not undone by a sync
+  const w=(a.walletAt||0)>=(b.walletAt||0)?a:b;
+  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({name:'',badge:'starter'},w.profile||{}),coins:w.coins||0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0)};
 }
 async function post(path,body){
   const res=await fetch(SYNC_URL+path,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
@@ -742,7 +918,7 @@ async function doSync(manual){
     const r1=await post('/load',{name:syncCfg.name,pass:syncCfg.pass});
     if(r1.status==='ok'&&r1.data&&r1.data.settings){
       const before=state.history.length;
-      state=mergeState(state,r1.data);save();
+      state=mergeState(state,r1.data);save();renderProfile();
       if(booting&&view==='practice'&&!started)newLesson();render();
       if(manual||state.history.length!==before)syncMsg('Synced. Loaded progress from the cloud.');
     }
@@ -789,6 +965,8 @@ $('btnSyncOff').onclick=()=>{syncCfg=null;localStorage.removeItem(SKEY);syncUi()
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSync();else if(syncCfg)doSync(false)});
 
 // ---- Data panel & wiring
+$('btnProfile').onclick=openProfile;
+$('closeProfile').onclick=()=>$('profilePanel').classList.add('hidden');
 $('btnSettings').onclick=()=>{buildSettings();$('panel').classList.remove('hidden')};
 $('closeSettings').onclick=()=>{$('panel').classList.add('hidden');if(view==='practice')$('textBox').focus()};
 $('btnData').onclick=()=>{$('dataMsg').textContent='';syncUi();$('dataPanel').classList.remove('hidden')};
@@ -802,7 +980,7 @@ $('btnExport').onclick=()=>{
 $('fileImport').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0};save();showView();render();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
+  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({name:'',badge:'starter'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),walletAt:s.walletAt||0};save();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
   r.readAsText(f);
 };
 $('btnReset').onclick=()=>{if(confirm('Delete all saved progress on this device? If cloud sync is on, it will come back from the cloud on the next sync.')){state=JSON.parse(JSON.stringify(defaults));save();showView();render();$('dataMsg').textContent='Reset.'}};
@@ -819,6 +997,6 @@ if(COARSE){
     else if(d&&d.length===1)onKeyDown({key:d,code:'',getModifierState:()=>false,preventDefault(){}});
   });
 }
-logoInit();buildKb();render();showView();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
+logoInit();buildKb();render();renderProfile();showView();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
 window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
 })();
