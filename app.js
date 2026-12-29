@@ -5,10 +5,11 @@ const defaults={settings:{
   mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,pairDrill:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
   shiftRule:true,shiftHint:true,showNext:false,errorMode:'stop',spaceSkips:false,
   font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all',testSec:30
-},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0,coinRule:0};
+},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic',glow:'ember',glowfx:'steady',cursorfx:'steady'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0,coinRule:0,earned:0,buys:{},boosterUntil:0,boosterBoughtAt:0,frozenDays:[],ledger:0};
+const PROF_DEF={name:'',badge:'starter',theme:'ember',layout:'classic',glow:'ember',glowfx:'steady',cursorfx:'steady'};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -332,9 +333,25 @@ function mark(){
 }
 function logoInit(){const l=$('logo');'Valentyping'.split('').forEach(ch=>{const s=document.createElement('span');s.textContent=ch;s.dataset.c=ch.toLowerCase();l.appendChild(s)})}
 function logoLit(ch,bad){document.querySelectorAll('#logo span').forEach(s=>{s.classList.remove('lit','litbad');if(ch&&s.dataset.c===ch.toLowerCase())s.classList.add(bad?'litbad':'lit')})}
+// The pressed key keeps a short glow so the colour and the effect are visible after the key itself
+// has already gone back to normal. Comet leaves the key before it glowing for a moment longer.
+const glowTimers=new Map();let prevGlowEl=null;
+function glowKey(el,bad){
+  if(!el)return;
+  const fx=(prof().glowfx||'steady');
+  if(fx==='comet'){
+    if(prevGlowEl&&prevGlowEl!==el){const pv=prevGlowEl;pv.classList.add('glprev');setTimeout(()=>pv.classList.remove('glprev'),460)}
+    prevGlowEl=el;
+  }
+  if(el.classList.contains('gl')||el.classList.contains('glbad')){el.classList.remove('gl','glbad');void el.offsetWidth}
+  el.classList.add(bad?'glbad':'gl');
+  const ms=fx==='steady'?150:fx==='pulse'?640:fx==='ripple'?620:fx==='neon'?800:520;
+  clearTimeout(glowTimers.get(el));
+  glowTimers.set(el,setTimeout(()=>{el.classList.remove('gl','glbad');glowTimers.delete(el)},ms));
+}
 function lit(el,cls){
   if(lastLit){lastLit.classList.remove('press','pressbad')}
-  if(el){el.classList.add(cls);lastLit=el}
+  if(el){el.classList.add(cls);lastLit=el;glowKey(el,cls==='pressbad')}
 }
 // sound
 let ac=null;
@@ -396,7 +413,9 @@ function onKeyDown(e){
     const dt=now-lastT;st[0]++;if(dt<2500){st[2]+=dt;st[3]++}
     if(pk){const q=lesP[pk]||(lesP[pk]=[0,0,0]);q[0]++;q[2]+=Math.min(dt,2500)}
     tick(now);correct++;
-    spans[pos].className='c '+(curErr?'fixed':'ok');curErr=false;pos++;
+    spans[pos].className='c '+(curErr?'fixed':'ok');curErr=false;
+    if((prof().cursorfx||'steady')==='comet'){const js=spans[pos];js.classList.add('just');setTimeout(()=>js.classList.remove('just'),400)}
+    pos++;
     lit(kel,'press');logoLit(e.key,false);sndOk();
     if(pos>=text.length)finish(now);else mark();
   }else{
@@ -435,11 +454,16 @@ function finish(now){
   state.history.push(ent);
   if(state.history.length>2000)state.history.shift();
   const old=state.history[state.history.length-301];if(old&&old.p)delete old.p;
-  const gain=coinsFor(ent),bonus=firstToday?DAILY_BONUS:0,won=gain+bonus;
+  const gain=coinsFor(ent),bonus=firstToday?DAILY_BONUS:0;
+  const boost=boosterActive();
+  const won=(gain+bonus)*(boost?2:1);
   ent.cv=COIN_RULE;
-  if(won>0){state.coins=(state.coins||0)+won;state.walletAt=Date.now();ent.coins=won}
-  autoAdjust();render(prev);renderProfile();
-  if(won>0)toast('+'+won+' coin'+(won===1?'':'s')+(bonus?' ('+bonus+' daily)':'')+' · '+(state.coins||0)+' total');
+  if(won>0){state.earned=(state.earned||0)+won;syncCoins();state.walletAt=Date.now();ent.coins=won;if(boost)ent.bx=1}
+  autoAdjust();
+  const saved=ensureFreezes();
+  render(prev);renderProfile();
+  if(won>0)toast('+'+won+' coin'+(won===1?'':'s')+(bonus?' ('+bonus+' daily)':'')+(boost?' 2×':'')+' · '+(state.coins||0)+' total'+(saved?' · streak saved':''));
+  else if(saved)toast('Streak freeze used - your streak is safe');
   if(view==='practice')newLesson();
   // saving and syncing run after the next lesson is already on screen, so there is no pause between tests
   setTimeout(()=>{save();pushSoon()},0);
@@ -522,6 +546,51 @@ const LAYOUTS=[
  {id:'wide',name:'Wide',price:450,d:'Wider page and larger text, made for a big screen.'},
  {id:'compact',name:'Compact',price:350,d:'Everything smaller and tighter, so more text fits on a small phone.'}
 ];
+
+// ---- Shop extras (2026-12-29): a double-coins booster, streak freezes, keyboard glow and cursor styles.
+// All of them are paid for out of the same coin wallet, and every purchase is written into the wallet
+// ledger (state.buys) so a second device cannot buy the same thing twice or spend the same coins again.
+const BOOSTER_PRICE=40,BOOSTER_MS=24*3600*1000,BOOSTER_WAIT=7*24*3600*1000;
+const FREEZE_PRICE=60,FREEZE_MAX=2;
+const GLOWS=[
+ {id:'ember',name:'Ember',price:0,sw:['#f3d2a8','#ff6b6b']},
+ {id:'ice',name:'Ice',price:150,sw:['#d6f2ff','#5bd6ff']},
+ {id:'lime',name:'Lime',price:150,sw:['#e2ffcf','#8ce05b']},
+ {id:'violet',name:'Violet',price:200,sw:['#e6d6ff','#b07bff']},
+ {id:'gold',name:'Gold',price:250,sw:['#fff0bd','#f5c542']},
+ {id:'rainbow',name:'Rainbow',price:450,sw:['#ff6b6b','#f5c542','#5fd08a','#5b9dff']}
+];
+const GLOWFX=[
+ {id:'steady',name:'Steady',price:0,d:'The key lights up and goes out again.'},
+ {id:'pulse',name:'Pulse',price:200,d:'The light fades away slowly.'},
+ {id:'ripple',name:'Ripple',price:300,d:'A ring spreads out from the key.'},
+ {id:'neon',name:'Neon',price:400,d:'A bright outline that lingers.'},
+ {id:'comet',name:'Comet',price:500,d:'The key before it keeps glowing too.'}
+];
+const CURSORFX=[
+ {id:'steady',name:'Steady',price:0,d:'A plain block, box, line or underline.'},
+ {id:'pulse',name:'Pulse',price:150,d:'The cursor breathes.'},
+ {id:'neon',name:'Neon',price:250,d:'The cursor glows.'},
+ {id:'comet',name:'Comet',price:350,d:'The letter you just typed keeps a fading tint.'},
+ {id:'rainbow',name:'Rainbow',price:450,d:'The cursor slowly changes colour.'}
+];
+function glowById(id){return GLOWS.filter(x=>x.id===id)[0]||GLOWS[0]}
+function glowFxById(id){return GLOWFX.filter(x=>x.id===id)[0]||GLOWFX[0]}
+function cursorFxById(id){return CURSORFX.filter(x=>x.id===id)[0]||CURSORFX[0]}
+function priceOf(k){
+  const i=String(k).indexOf(':');if(i<0)return 0;
+  const t=String(k).slice(0,i),id=String(k).slice(i+1);
+  if(t==='badge')return badgeById(id).price||0;
+  if(t==='theme')return themeById(id).price||0;
+  if(t==='layout')return layoutById(id).price||0;
+  if(t==='glow')return glowById(id).price||0;
+  if(t==='glowfx')return glowFxById(id).price||0;
+  if(t==='cursorfx')return cursorFxById(id).price||0;
+  if(t==='booster')return BOOSTER_PRICE;
+  if(t==='freeze')return FREEZE_PRICE;
+  return 0;
+}
+function sumPrices(o){let n=0;for(const k in o)n+=priceOf(k);return n}
 function ownsTheme(id){return (state.themes||['ember']).indexOf(id)>=0}
 function ownsLayout(id){return (state.layouts||['classic']).indexOf(id)>=0}
 function themeById(id){return THEMES.filter(x=>x.id===id)[0]||THEMES[0]}
@@ -529,22 +598,72 @@ function layoutById(id){return LAYOUTS.filter(x=>x.id===id)[0]||LAYOUTS[0]}
 function applyStyle(){
   const p=prof();
   const t=ownsTheme(p.theme)?p.theme:'ember',l=ownsLayout(p.layout)?p.layout:'classic';
+  const g=(p.glow==='ember'||owns('glow:'+p.glow))?p.glow:'ember';
+  const gf=(p.glowfx==='steady'||owns('glowfx:'+p.glowfx))?p.glowfx:'steady';
+  const cf=(p.cursorfx==='steady'||owns('cursorfx:'+p.cursorfx))?p.cursorfx:'steady';
   document.body.setAttribute('data-theme',t);
   document.body.setAttribute('data-layout',l);
+  document.body.setAttribute('data-glow',g);
+  document.body.setAttribute('data-glowfx',gf);
+  document.body.setAttribute('data-cursorfx',cf);
 }
 function escA(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function badgeById(id){const b=BADGES.filter(x=>x.id===id)[0];return b||BADGES[0]}
-function prof(){if(!state.profile)state.profile={name:'',badge:'starter'};return state.profile}
+function prof(){if(!state.profile)state.profile=Object.assign({},PROF_DEF);return state.profile}
+// The wallet keeps what was earned and a ledger of what was bought. Coins are the difference, so two
+// devices that spend at the same time end up with one purchase per item instead of spending twice.
+function buys(){if(!state.buys||typeof state.buys!=='object')state.buys={};return state.buys}
+function owns(k){return !!buys()[k]}
+function walletCoins(){return Math.max(0,(state.earned||0)-sumPrices(buys()))}
+function syncCoins(){state.coins=walletCoins();return state.coins}
+function buyItem(k,price){
+  if(owns(k))return false;
+  if((state.coins||0)<(price||0))return false;
+  buys()[k]=Date.now();syncCoins();state.walletAt=Date.now();
+  return true;
+}
+function boosterActive(){return (state.boosterUntil||0)>Date.now()}
+function boosterReadyAt(){return (state.boosterBoughtAt||0)+BOOSTER_WAIT}
+function leftTxt(ms){
+  if(ms<=0)return '';
+  const m=Math.ceil(ms/60000),h=Math.floor(m/60),d=Math.floor(h/24);
+  if(d>0)return d+' d '+(h%24)+' h';
+  if(h>0)return h+' h '+(m%60)+' min';
+  return Math.max(1,m)+' min';
+}
+function freezeBought(){const b=buys();let n=0;for(const k in b)if(String(k).indexOf('freeze:')===0)n++;return n}
+function freezeLeft(){return Math.max(0,freezeBought()-(state.frozenDays||[]).length)}
+// A single missed day is bridged by a freeze the next time you type, so a one-day gap never kills the
+// streak. Two or more days in a row are a real break: a freeze is not burned on a streak it cannot save.
+function ensureFreezes(){
+  let budget=freezeLeft();if(budget<=0)return 0;
+  const days=Array.from(new Set((state.history||[]).map(x=>dayStartOf(x.t)))).sort((a,b)=>a-b);
+  if(days.length<2)return 0;
+  const frozen=new Set(state.frozenDays||[]);let used=0;
+  for(let i=days.length-1;i>0&&budget>0;i--){
+    if(Math.round((days[i]-days[i-1])/86400000)===2){
+      const missed=days[i-1]+86400000;
+      if(!frozen.has(missed)){frozen.add(missed);budget--;used++}
+    }
+  }
+  if(used>0){
+    state.frozenDays=Array.from(frozen).sort((a,b)=>a-b);
+    state.walletAt=Date.now();save();pushSoon();
+  }
+  return used;
+}
 function ownsBadge(id){return (state.badges||['starter']).indexOf(id)>=0}
 function badgeHtml(b,small){
   return '<span class="badge'+(small?' sm':'')+'" style="box-shadow:0 0 0 2px '+b.ring+';border-color:'+b.ring+'">'+b.glyph+'</span>';
 }
 function streakInfo(){
-  const days=new Set(state.history.map(x=>dayStartOf(x.t)));
+  const typed=new Set(state.history.map(x=>dayStartOf(x.t)));
+  const days=new Set(typed);
+  (state.frozenDays||[]).forEach(t=>days.add(t));
   const t0=todayStart();const d=new Date(t0);
   if(!days.has(t0))d.setDate(d.getDate()-1);
   let n=0;while(days.has(d.getTime())){n++;d.setDate(d.getDate()-1)}
-  return{days:n,today:days.has(t0)};
+  return{days:n,today:typed.has(t0),frozen:(state.frozenDays||[]).length};
 }
 // Coins pay for quality, not for volume: a test has to reach 90% accuracy to pay at all.
 // A perfect test at target speed pays 6, from 2 at 90% up to 9 if you are also faster than
@@ -575,8 +694,21 @@ function migrateCoins(){
   // a test already typed today came before the daily bonus existed
   if((state.history||[]).some(x=>dayStartOf(x.t)===todayStart()))add+=DAILY_BONUS;
   state.coinRule=COIN_RULE;
-  if(add>0){state.coins=(state.coins||0)+add;state.walletAt=Date.now()}
+  if(add>0){state.earned=(state.earned||0)+add;state.coins=(state.coins||0)+add;state.walletAt=Date.now()}
   return add;
+}
+// Coins and badges arrived before the wallet kept a ledger of purchases, so every item a device already
+// owns is written into the ledger once, and the earned total becomes coins plus what those items cost.
+function migrateLedger(){
+  if((state.ledger||0)>=2)return 0;
+  const b=buys();
+  (state.badges||[]).forEach(id=>{const x=badgeById(id);if(x.price>0&&!b['badge:'+id])b['badge:'+id]=0});
+  (state.themes||[]).forEach(id=>{const x=themeById(id);if(x.price>0&&!b['theme:'+id])b['theme:'+id]=0});
+  (state.layouts||[]).forEach(id=>{const x=layoutById(id);if(x.price>0&&!b['layout:'+id])b['layout:'+id]=0});
+  state.earned=(state.coins||0)+sumPrices(b);
+  state.ledger=2;
+  syncCoins();
+  return state.earned;
 }
 function renderProfile(){
   const p=prof(),s=streakInfo();
@@ -586,16 +718,32 @@ function renderProfile(){
   if(st){st.innerHTML=FLAME+'<b>'+s.days+'</b>';
     st.title=s.days?(s.days+' day'+(s.days===1?'':'s')+' in a row'+(s.today?'':' - nothing typed yet today')):'Type one test to start a streak';
     st.classList.toggle('faded',s.days>0&&!s.today)}
+  const bc=$('boostChip');
+  if(bc){const on=boosterActive();bc.classList.toggle('hidden',!on);bc.title=on?'Double coins active until '+new Date(state.boosterUntil).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
 }
 let toastT=null;
 function toast(t){const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2000)}
 function openProfile(){
   const p=prof(),s=streakInfo(),coins=state.coins||0;
+  const bLeft=boosterActive()?Math.max(0,(state.boosterUntil||0)-Date.now()):0;
+  const bNext=Math.max(0,boosterReadyAt()-Date.now());
+  const fl=freezeLeft();
   let html='<h2>Profile</h2>';
   html+='<div class="profrow">'+badgeHtml(badgeById(p.badge))+
     '<div style="flex:1"><label class="plabel">Profile name</label><input id="pName" maxlength="24" placeholder="Your name" value="'+escA(p.name)+'"></div></div>';
-  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Badges</label><b>'+(state.badges||[]).length+' / '+BADGES.length+'</b></div></div>';
-  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy.</p>';
+  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b>'+fl+' / '+FREEZE_MAX+'</b></div></div>';
+  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours.</p>';
+
+  html+='<h3>Boosters</h3><div class="shopgrid">';
+  let bb;
+  if(bLeft>0)bb='<button disabled>Active</button>';
+  else if(bNext>0)bb='<button disabled>Refills in '+leftTxt(bNext)+'</button>';
+  else bb='<button data-buybooster'+(coins>=BOOSTER_PRICE?'':' disabled')+'>Buy</button>';
+  html+='<div class="stylecard'+(bLeft>0?' eq':'')+'"><span class="ic">2×</span><div class="sn">Double coins</div><div class="sp">'+BOOSTER_PRICE+' coins · 24 h</div>'+bb+'<div class="fx">'+(bLeft?leftTxt(bLeft)+' left':(bNext?'Back in '+leftTxt(bNext):'One per week'))+'</div></div>';
+  const fbtn=fl>=FREEZE_MAX?'<button disabled>Full</button>':'<button data-buyfreeze'+(coins>=FREEZE_PRICE?'':' disabled')+'>Buy</button>';
+  html+='<div class="stylecard"><span class="ic">&#10052;</span><div class="sn">Streak freeze</div><div class="sp">'+FREEZE_PRICE+' coins</div>'+fbtn+'<div class="fx">'+fl+' of '+FREEZE_MAX+' ready · saves one missed day</div></div>';
+  html+='</div>';
+
   html+='<h3>Badges</h3><div class="badges">';
   BADGES.forEach(b=>{
     const has=ownsBadge(b.id),eq=p.badge===b.id;
@@ -625,40 +773,121 @@ function openProfile(){
     html+='<div class="stylecard'+(eq?' eq':'')+'" title="'+escA(l.d)+'"><span class="lay p-'+l.id+'"><i></i><i></i><i></i><i></i></span><div class="sn">'+l.name+'</div><div class="sp">'+(l.price?l.price+' coins':'Free')+'</div>'+btn+'</div>';
   });
   html+='</div>';
+
+  html+='<h3>Keyboard glow</h3><p class="legend">The colour a key lights up in when you press it.</p><div class="shopgrid">';
+  GLOWS.forEach(g=>{
+    const has=(g.id==='ember'||owns('glow:'+g.id)),eq=(p.glow||'ember')===g.id;
+    let btn;
+    if(eq)btn='<button disabled>In use</button>';
+    else if(has)btn='<button data-useglow="'+g.id+'">Use</button>';
+    else btn='<button data-buyglow="'+g.id+'"'+(coins>=g.price?'':' disabled')+'>Buy</button>';
+    html+='<div class="stylecard'+(eq?' eq':'')+'"><span class="sw">'+g.sw.map(c=>'<i style="background:'+c+'"></i>').join('')+'</span><div class="sn">'+g.name+'</div><div class="sp">'+(g.price?g.price+' coins':'Free')+'</div>'+btn+'</div>';
+  });
+  html+='</div><h3>Glow effect</h3><p class="legend">How the light behaves after a key is pressed.</p><div class="shopgrid">';
+  GLOWFX.forEach(g=>{
+    const has=(g.id==='steady'||owns('glowfx:'+g.id)),eq=(p.glowfx||'steady')===g.id;
+    let btn;
+    if(eq)btn='<button disabled>In use</button>';
+    else if(has)btn='<button data-useglowfx="'+g.id+'">Use</button>';
+    else btn='<button data-buyglowfx="'+g.id+'"'+(coins>=g.price?'':' disabled')+'>Buy</button>';
+    html+='<div class="stylecard'+(eq?' eq':'')+'" title="'+escA(g.d)+'"><span class="demo gl-'+g.id+'">A</span><div class="sn">'+g.name+'</div><div class="sp">'+(g.price?g.price+' coins':'Free')+'</div>'+btn+'</div>';
+  });
+  html+='</div><h3>Cursor</h3><p class="legend">The cursor shape is in Settings. These change how it looks.</p><div class="shopgrid">';
+  CURSORFX.forEach(g=>{
+    const has=(g.id==='steady'||owns('cursorfx:'+g.id)),eq=(p.cursorfx||'steady')===g.id;
+    let btn;
+    if(eq)btn='<button disabled>In use</button>';
+    else if(has)btn='<button data-usecursorfx="'+g.id+'">Use</button>';
+    else btn='<button data-buycursorfx="'+g.id+'"'+(coins>=g.price?'':' disabled')+'>Buy</button>';
+    html+='<div class="stylecard'+(eq?' eq':'')+'" title="'+escA(g.d)+'"><span class="demo cur-'+g.id+'">|</span><div class="sn">'+g.name+'</div><div class="sp">'+(g.price?g.price+' coins':'Free')+'</div>'+btn+'</div>';
+  });
+  html+='</div>';
+
   $('profileBody').innerHTML=html;
   $('pName').onchange=()=>{prof().name=$('pName').value.trim().slice(0,24);state.walletAt=Date.now();save();renderProfile();pushSoon()};
-  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buy]'),b=>{
+  const q=sel=>Array.prototype.slice.call($('profileBody').querySelectorAll(sel));
+  q('button[data-buy]').forEach(b=>{
     b.onclick=()=>{
       const id=b.getAttribute('data-buy'),bd=badgeById(id);
       if(ownsBadge(id)||(state.coins||0)<bd.price)return;
-      state.coins=(state.coins||0)-bd.price;
+      if(!buyItem('badge:'+id,bd.price))return;
       state.badges=(state.badges||['starter']).concat([id]);
-      prof().badge=id;state.walletAt=Date.now();
+      prof().badge=id;
       save();renderProfile();pushSoon();openProfile();
       toast('Unlocked '+bd.name);
     };
   });
-  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-equip]'),b=>{
+  q('button[data-equip]').forEach(b=>{
     b.onclick=()=>{prof().badge=b.getAttribute('data-equip');state.walletAt=Date.now();save();renderProfile();pushSoon();openProfile()};
   });
-  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buytheme],button[data-usetheme]'),b=>{
+  q('button[data-buytheme],button[data-usetheme]').forEach(b=>{
     b.onclick=()=>{
       const buy=b.getAttribute('data-buytheme'),use=b.getAttribute('data-usetheme'),id=buy||use;
       if(!id)return;
       const th=themeById(id);
-      if(buy){if(ownsTheme(id)||(state.coins||0)<th.price)return;state.coins=(state.coins||0)-th.price;state.themes=(state.themes||['ember']).concat([id])}
-      prof().theme=id;state.walletAt=Date.now();applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy){if(ownsTheme(id)||(state.coins||0)<th.price)return;if(!buyItem('theme:'+id,th.price))return;state.themes=(state.themes||['ember']).concat([id])}
+      prof().theme=id;applyStyle();save();renderProfile();pushSoon();openProfile();
       if(buy)toast('Unlocked '+th.name);
     };
   });
-  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buylayout],button[data-uselayout]'),b=>{
+  q('button[data-buylayout],button[data-uselayout]').forEach(b=>{
     b.onclick=()=>{
       const buy=b.getAttribute('data-buylayout'),use=b.getAttribute('data-uselayout'),id=buy||use;
       if(!id)return;
       const lo=layoutById(id);
-      if(buy){if(ownsLayout(id)||(state.coins||0)<lo.price)return;state.coins=(state.coins||0)-lo.price;state.layouts=(state.layouts||['classic']).concat([id])}
-      prof().layout=id;state.walletAt=Date.now();applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy){if(ownsLayout(id)||(state.coins||0)<lo.price)return;if(!buyItem('layout:'+id,lo.price))return;state.layouts=(state.layouts||['classic']).concat([id])}
+      prof().layout=id;applyStyle();save();renderProfile();pushSoon();openProfile();
       if(buy)toast('Unlocked '+lo.name);
+    };
+  });
+  q('button[data-buyglow],button[data-useglow]').forEach(b=>{
+    b.onclick=()=>{
+      const buy=b.getAttribute('data-buyglow'),use=b.getAttribute('data-useglow'),id=buy||use;
+      if(!id)return;
+      const g=glowById(id);
+      if(buy){if(owns('glow:'+id)||(state.coins||0)<g.price)return;if(!buyItem('glow:'+id,g.price))return}
+      prof().glow=id;applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy)toast('Unlocked '+g.name+' glow');
+    };
+  });
+  q('button[data-buyglowfx],button[data-useglowfx]').forEach(b=>{
+    b.onclick=()=>{
+      const buy=b.getAttribute('data-buyglowfx'),use=b.getAttribute('data-useglowfx'),id=buy||use;
+      if(!id)return;
+      const g=glowFxById(id);
+      if(buy){if(owns('glowfx:'+id)||(state.coins||0)<g.price)return;if(!buyItem('glowfx:'+id,g.price))return}
+      prof().glowfx=id;applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy)toast('Unlocked '+g.name+' effect');
+    };
+  });
+  q('button[data-buycursorfx],button[data-usecursorfx]').forEach(b=>{
+    b.onclick=()=>{
+      const buy=b.getAttribute('data-buycursorfx'),use=b.getAttribute('data-usecursorfx'),id=buy||use;
+      if(!id)return;
+      const g=cursorFxById(id);
+      if(buy){if(owns('cursorfx:'+id)||(state.coins||0)<g.price)return;if(!buyItem('cursorfx:'+id,g.price))return}
+      prof().cursorfx=id;applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy)toast('Unlocked '+g.name+' cursor');
+    };
+  });
+  q('button[data-buybooster]').forEach(b=>{
+    b.onclick=()=>{
+      if(boosterActive()||Date.now()<boosterReadyAt())return;
+      if((state.coins||0)<BOOSTER_PRICE)return;
+      const now=Date.now();
+      if(!buyItem('booster:'+now,BOOSTER_PRICE))return;
+      state.boosterBoughtAt=now;state.boosterUntil=now+BOOSTER_MS;
+      state.walletAt=Date.now();
+      applyStyle();save();renderProfile();pushSoon();openProfile();
+      toast('Double coins for 24 h');
+    };
+  });
+  q('button[data-buyfreeze]').forEach(b=>{
+    b.onclick=()=>{
+      if(freezeLeft()>=FREEZE_MAX||(state.coins||0)<FREEZE_PRICE)return;
+      if(!buyItem('freeze:'+freezeBought(),FREEZE_PRICE))return;
+      ensureFreezes();save();renderProfile();pushSoon();openProfile();
+      toast('Streak freeze ready');
     };
   });
   $('profilePanel').classList.remove('hidden');
@@ -1004,7 +1233,15 @@ function mergeState(a,b){
   const sa=a.settingsAt||0,sb=b.settingsAt||0;const useB=sa!==sb?sb>sa:(b.history||[]).length>(a.history||[]).length;
   // the wallet (coins, badges, profile) comes from whichever device changed it last, so spending is not undone by a sync
   const w=(a.walletAt||0)>=(b.walletAt||0)?a:b;
-  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},w.profile||{}),coins:w.coins||0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0)};
+  // coins are what was earned minus what was bought. Both sides merge by the larger earned total and the
+  // union of purchases, so a second device cannot spend the same coins twice or undo a purchase by syncing.
+  const buy={};
+  [a.buys||{},b.buys||{}].forEach(o=>{for(const k in o){if(buy[k]===undefined||o[k]<buy[k])buy[k]=o[k]}});
+  const earned=Math.max(a.earned||0,b.earned||0);
+  const frozen=Array.from(new Set((a.frozenDays||[]).concat(b.frozenDays||[]))).sort((x,y)=>x-y);
+  const out={settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({},PROF_DEF,w.profile||{}),coins:0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0),earned:earned,buys:buy,boosterUntil:Math.max(a.boosterUntil||0,b.boosterUntil||0),boosterBoughtAt:Math.max(a.boosterBoughtAt||0,b.boosterBoughtAt||0),frozenDays:frozen,ledger:Math.max(a.ledger||0,b.ledger||0)};
+  out.coins=Math.max(0,earned-sumPrices(buy));
+  return out;
 }
 async function post(path,body){
   const res=await fetch(SYNC_URL+path,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
@@ -1020,7 +1257,7 @@ async function doSync(manual){
     const r1=await post('/load',{name:syncCfg.name,pass:syncCfg.pass});
     if(r1.status==='ok'&&r1.data&&r1.data.settings){
       const before=state.history.length;
-      state=mergeState(state,r1.data);save();applyStyle();renderProfile();
+      state=mergeState(state,r1.data);save();applyStyle();ensureFreezes();renderProfile();
       if(booting&&view==='practice'&&!started)newLesson();render();
       if(manual||state.history.length!==before)syncMsg('Synced. Loaded progress from the cloud.');
     }
@@ -1098,7 +1335,7 @@ $('btnExport').onclick=()=>{
 $('fileImport').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0};save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
+  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0};migrateLedger();save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
   r.readAsText(f);
 };
 $('btnReset').onclick=()=>{if(confirm('Delete all saved progress on this device? If cloud sync is on, it will come back from the cloud on the next sync.')){state=JSON.parse(JSON.stringify(defaults));save();showView();render();$('dataMsg').textContent='Reset.'}};
@@ -1116,7 +1353,11 @@ if(COARSE){
   });
 }
 logoInit();buildKb();applyStyle();render();renderProfile();showView();
+// the booster chip and the streak flame are time-based, so refresh them while the page sits open
+setInterval(function(){renderProfile()},60000);
 const retro=migrateCoins();
+migrateLedger();
+ensureFreezes();
 if(retro>0){save();renderProfile();toast('+'+retro+' coin'+(retro===1?'':'s')+' from earlier tests')}
 syncUi();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
 window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};

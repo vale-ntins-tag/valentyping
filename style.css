@@ -328,3 +328,59 @@ body[data-layout="compact"] #tabs{margin-bottom:10px}
 .card h3{margin:22px 0 6px;color:var(--strong2);font-size:15px}
 .card .legend{color:var(--muted);font-size:12.5px;margin:4px 0 0;line-height:1.45}
 .fineprint{color:var(--muted3);font-size:11px;line-height:1.4;margin:16px 0 0;opacity:.85}
+
+
+/* ---- shop: boosters, glow colours and effects, cursor styles (2026-12-29) */
+#boostChip{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 6px;margin-right:8px;border-radius:11px;background:var(--gold);color:#2a1010;font-size:12px;font-weight:700;letter-spacing:.3px;vertical-align:middle}
+.stylecard .ic{display:flex;align-items:center;justify-content:center;height:32px;border-radius:6px;background:var(--sunken);border:1px solid var(--line);font-size:15px;font-weight:600;color:var(--strong2)}
+.stylecard .demo{display:flex;align-items:center;justify-content:center;height:32px;border-radius:6px;background:var(--sunken);border:1px solid var(--line);font-size:14px;font-family:Consolas,Menlo,monospace;color:var(--muted2);overflow:hidden;position:relative}
+.stylecard .fx{color:var(--muted);font-size:11.5px;line-height:1.35;margin-top:6px}
+.wallet div{min-width:84px}
+@media(max-width:700px){#boostChip{height:19px;min-width:22px;font-size:11px;padding:0 5px;margin-right:4px}}
+
+/* keyboard glow colour */
+body{--glow:#f3d2a8;--glow2:#ffe7c7}
+body[data-glow="ice"]{--glow:#5bd6ff;--glow2:#d6f2ff}
+body[data-glow="lime"]{--glow:#8ce05b;--glow2:#e2ffcf}
+body[data-glow="violet"]{--glow:#b07bff;--glow2:#e6d6ff}
+body[data-glow="gold"]{--glow:#f5c542;--glow2:#fff0bd}
+body[data-glow="rainbow"] #kb{animation:kbHue 9s linear infinite}
+@keyframes kbHue{from{filter:hue-rotate(0)}to{filter:hue-rotate(360deg)}}
+.k{position:relative;transition:background .08s,box-shadow .12s}
+.k.gl{box-shadow:0 0 0 1px var(--glow),0 0 14px var(--glow)}
+.k.glbad{box-shadow:0 0 0 1px var(--bad),0 0 14px var(--bad)}
+.k.glprev{box-shadow:0 0 12px var(--glow);transition:box-shadow .35s ease-out}
+
+/* keyboard glow effect */
+body[data-glowfx="pulse"] .k.gl{animation:kGlowPulse .64s ease-out forwards}
+body[data-glowfx="pulse"] .k.glbad{animation:kGlowPulseBad .64s ease-out forwards}
+@keyframes kGlowPulse{0%{box-shadow:0 0 0 2px var(--glow),0 0 20px var(--glow)}100%{box-shadow:0 0 0 1px transparent,0 0 0 transparent}}
+@keyframes kGlowPulseBad{0%{box-shadow:0 0 0 2px var(--bad),0 0 20px var(--bad)}100%{box-shadow:0 0 0 1px transparent,0 0 0 transparent}}
+body[data-glowfx="ripple"] .k.gl::before,body[data-glowfx="ripple"] .k.glbad::before{content:"";position:absolute;inset:-3px;border-radius:8px;border:2px solid var(--glow);animation:kGlowRip .62s ease-out forwards;pointer-events:none}
+body[data-glowfx="ripple"] .k.glbad::before{border-color:var(--bad)}
+@keyframes kGlowRip{0%{transform:scale(.82);opacity:.95}100%{transform:scale(1.45);opacity:0}}
+body[data-glowfx="neon"] .k.gl{outline:1px solid var(--glow2);box-shadow:0 0 5px var(--glow),0 0 22px var(--glow),inset 0 0 10px var(--glow)}
+body[data-glowfx="neon"] .k.glbad{outline:1px solid #ffd0d0;box-shadow:0 0 5px var(--bad),0 0 22px var(--bad),inset 0 0 10px var(--bad)}
+
+/* cursor styles */
+body[data-cursorfx="pulse"] #textBox .cur{animation:curPulse 1.1s ease-in-out infinite}
+@keyframes curPulse{0%,100%{opacity:1}50%{opacity:.35}}
+body[data-cursorfx="neon"] #textBox .cur{box-shadow:0 0 10px var(--accent),0 0 22px var(--accent)}
+body[data-cursorfx="rainbow"] #textBox .cur{animation:curHue 3.4s linear infinite}
+@keyframes curHue{from{filter:hue-rotate(0)}to{filter:hue-rotate(360deg)}}
+#textBox span.just{background:rgba(255,255,255,.13);border-radius:3px;box-shadow:0 0 9px rgba(255,255,255,.14)}
+body[data-theme="paper"] #textBox span.just{background:rgba(0,0,0,.10);box-shadow:none}
+
+/* previews inside the shop cards */
+.demo.gl-steady{color:var(--strong2);box-shadow:0 0 0 1px var(--glow),0 0 12px var(--glow)}
+.demo.gl-pulse{animation:dPulse 1.6s ease-in-out infinite}
+@keyframes dPulse{0%,100%{box-shadow:0 0 0 1px var(--glow),0 0 16px var(--glow)}50%{box-shadow:0 0 0 1px transparent,0 0 2px transparent}}
+.demo.gl-ripple::before{content:"";position:absolute;inset:2px;border-radius:5px;border:2px solid var(--glow);animation:dRip 1.8s ease-out infinite}
+@keyframes dRip{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+.demo.gl-neon{color:var(--glow2);outline:1px solid var(--glow2);box-shadow:0 0 6px var(--glow),inset 0 0 8px var(--glow)}
+.demo.gl-comet{box-shadow:-6px 0 12px var(--glow),0 0 10px var(--glow)}
+.demo.cur-steady{color:var(--accent)}
+.demo.cur-pulse{color:var(--accent);animation:dPulse 1.6s ease-in-out infinite}
+.demo.cur-neon{color:var(--accent);text-shadow:0 0 10px var(--accent)}
+.demo.cur-comet{color:var(--accent);box-shadow:inset 8px 0 10px -6px rgba(255,255,255,.5)}
+.demo.cur-rainbow{color:var(--accent);animation:curHue 3.4s linear infinite}
