@@ -5,10 +5,10 @@ const defaults={settings:{
   mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,pairDrill:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
   shiftRule:true,shiftHint:true,showNext:false,errorMode:'stop',spaceSkips:false,
   font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all',testSec:30
-},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0};
+},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0,coinRule:0};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -348,8 +348,9 @@ function sndOk(){if(S().sound==='key'||S().sound==='all')beep(700,.025)}
 function sndErr(){if(S().sound==='error'||S().sound==='all')beep(180,.09)}
 
 function onKeyDown(e){
-  const open=!$('panel').classList.contains('hidden')||!$('dataPanel').classList.contains('hidden');
-  if(open||view!=='practice')return;
+  const open=openPanel();
+  if(open){if(e.key==='Escape'){closePanel(open);e.preventDefault()}return}
+  if(view!=='practice')return;
   if(booting){e.preventDefault();return}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){shiftDown[e.code]=true;keyEls[e.code].classList.add('press');return}
   if(e.key==='Escape'){newLesson();e.preventDefault();return}
@@ -430,13 +431,15 @@ function finish(now){
   const ent={t:Date.now(),wpm:+wpm.toFixed(1),acc:+acc.toFixed(2),score,chars,ms:Math.round(ms),mode:S().mode,l:les};
   if(isTimed())ent.sec=testSecs();
   if(Object.keys(lesP).length)ent.p=lesP;
+  const firstToday=firstOfDay(ent.t);
   state.history.push(ent);
   if(state.history.length>2000)state.history.shift();
   const old=state.history[state.history.length-301];if(old&&old.p)delete old.p;
-  const gain=coinsFor(ent);
-  if(gain>0){state.coins=(state.coins||0)+gain;state.walletAt=Date.now();ent.coins=gain}
+  const gain=coinsFor(ent),bonus=firstToday?DAILY_BONUS:0,won=gain+bonus;
+  ent.cv=COIN_RULE;
+  if(won>0){state.coins=(state.coins||0)+won;state.walletAt=Date.now();ent.coins=won}
   autoAdjust();render(prev);renderProfile();
-  if(gain>0)toast('+'+gain+' coin'+(gain===1?'':'s')+' · '+(state.coins||0)+' total');
+  if(won>0)toast('+'+won+' coin'+(won===1?'':'s')+(bonus?' ('+bonus+' daily)':'')+' · '+(state.coins||0)+' total');
   if(view==='practice')newLesson();
   // saving and syncing run after the next lesson is already on screen, so there is no pause between tests
   setTimeout(()=>{save();pushSoon()},0);
@@ -543,14 +546,37 @@ function streakInfo(){
   let n=0;while(days.has(d.getTime())){n++;d.setDate(d.getDate()-1)}
   return{days:n,today:days.has(t0)};
 }
-// Coins pay for quality, not for volume: accuracy has to be 85% or better, and the payout scales
-// with speed relative to the current target, so grinding slow or sloppy tests earns almost nothing.
+// Coins pay for quality, not for volume: a test has to reach 90% accuracy to pay at all.
+// A perfect test at target speed pays 6, from 2 at 90% up to 9 if you are also faster than
+// target, so coins come slowly and the badges stay something to work for.
+const DAILY_BONUS=3;
+// The first finished test of a day pays a small bonus on top of the accuracy payout, whatever
+// its accuracy, so opening the site for a single test is worth something.
+function firstOfDay(t){const d0=dayStartOf(t);return !state.history.some(x=>dayStartOf(x.t)===d0)}
 function coinsFor(ent){
   const acc=ent.acc||0;
-  if(acc<85)return 0;
-  const q=Math.min(1,Math.max(0,(acc-85)/15));
+  if(acc<90)return 0;
+  const q=0.35+0.65*Math.min(1,Math.max(0,(acc-90)/10));
   const sp=Math.min(1.5,Math.max(0,(ent.wpm||0)/(S().targetWpm||30)));
-  return Math.round(sp*q*10);
+  return Math.round(sp*q*6);
+}
+// Coins and badges only arrived today, so tests typed before them never earned anything. Each
+// earlier test that paid nothing is credited once at the new accuracy rate - 2 coins at 90% up
+// to 6 at 100%, no speed factor - and is marked so no device credits the same tests twice.
+const COIN_RULE=2;
+function migrateCoins(){
+  if((state.coinRule||0)>=COIN_RULE)return 0;
+  let add=0;
+  (state.history||[]).forEach(x=>{
+    if((x.cv||0)>=COIN_RULE)return;
+    if(!(x.coins>0)){const acc=x.acc||0;if(acc>=90)add+=Math.round((0.35+0.65*Math.min(1,(acc-90)/10))*6)}
+    x.cv=COIN_RULE;
+  });
+  // a test already typed today came before the daily bonus existed
+  if((state.history||[]).some(x=>dayStartOf(x.t)===todayStart()))add+=DAILY_BONUS;
+  state.coinRule=COIN_RULE;
+  if(add>0){state.coins=(state.coins||0)+add;state.walletAt=Date.now()}
+  return add;
 }
 function renderProfile(){
   const p=prof(),s=streakInfo();
@@ -569,7 +595,7 @@ function openProfile(){
   html+='<div class="profrow">'+badgeHtml(badgeById(p.badge))+
     '<div style="flex:1"><label class="plabel">Profile name</label><input id="pName" maxlength="24" placeholder="Your name" value="'+escA(p.name)+'"></div></div>';
   html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Badges</label><b>'+(state.badges||[]).length+' / '+BADGES.length+'</b></div></div>';
-  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 85% accuracy up, and the payout grows with your speed against your target: 10 coins is a clean test at target speed, below 85% accuracy pays nothing.</p>';
+  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy.</p>';
   html+='<h3>Badges</h3><div class="badges">';
   BADGES.forEach(b=>{
     const has=ownsBadge(b.id),eq=p.badge===b.id;
@@ -978,7 +1004,7 @@ function mergeState(a,b){
   const sa=a.settingsAt||0,sb=b.settingsAt||0;const useB=sa!==sb?sb>sa:(b.history||[]).length>(a.history||[]).length;
   // the wallet (coins, badges, profile) comes from whichever device changed it last, so spending is not undone by a sync
   const w=(a.walletAt||0)>=(b.walletAt||0)?a:b;
-  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},w.profile||{}),coins:w.coins||0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0)};
+  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},w.profile||{}),coins:w.coins||0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0)};
 }
 async function post(path,body){
   const res=await fetch(SYNC_URL+path,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
@@ -1044,11 +1070,25 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSync()
 
 // ---- Data panel & wiring
 $('btnProfile').onclick=openProfile;
-$('closeProfile').onclick=()=>$('profilePanel').classList.add('hidden');
+// A panel closes on a click anywhere outside its card, and on Escape, so a long panel does
+// not have to be scrolled to the bottom just to get out of it.
+const PANELS=['profilePanel','panel','dataPanel'];
+function openPanel(){for(let i=0;i<PANELS.length;i++)if(!$(PANELS[i]).classList.contains('hidden'))return PANELS[i];return ''}
+function closePanel(id){
+  const el=id?$(id):null;
+  if(!el||el.classList.contains('hidden'))return;
+  el.classList.add('hidden');
+  if(view==='practice'&&!COARSE)$('textBox').focus();
+}
+PANELS.forEach(id=>{
+  const el=$(id);
+  el.addEventListener('click',e=>{if(e.target===el)closePanel(id)});
+});
+$('closeProfile').onclick=()=>closePanel('profilePanel');
 $('btnSettings').onclick=()=>{buildSettings();$('panel').classList.remove('hidden')};
-$('closeSettings').onclick=()=>{$('panel').classList.add('hidden');if(view==='practice')$('textBox').focus()};
+$('closeSettings').onclick=()=>closePanel('panel');
 $('btnData').onclick=()=>{$('dataMsg').textContent='';syncUi();$('dataPanel').classList.remove('hidden')};
-$('closeData').onclick=()=>{$('dataPanel').classList.add('hidden')};
+$('closeData').onclick=()=>closePanel('dataPanel');
 $('btnNew').onclick=()=>{if(view==='practice'){newLesson();$('textBox').focus()}};
 $('btnExport').onclick=()=>{
   const a=document.createElement('a');
@@ -1075,6 +1115,9 @@ if(COARSE){
     else if(d&&d.length===1)onKeyDown({key:d,code:'',getModifierState:()=>false,preventDefault(){}});
   });
 }
-logoInit();buildKb();applyStyle();render();renderProfile();showView();syncUi();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
+logoInit();buildKb();applyStyle();render();renderProfile();showView();
+const retro=migrateCoins();
+if(retro>0){save();renderProfile();toast('+'+retro+' coin'+(retro===1?'':'s')+' from earlier tests')}
+syncUi();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
 window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
 })();
