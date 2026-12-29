@@ -5,10 +5,10 @@ const defaults={settings:{
   mode:'guided',targetWpm:30,autoAdjust:true,autoN:10,allKeys:false,focusWeak:true,pairDrill:true,paraPct:0,lang:'de',listSize:10000,longOnly:false,repeat:1,nounCaps:true,capPct:0,punctPct:0,numPct:30,symPct:40,benford:true,words:25,customText:'',
   shiftRule:true,shiftHint:true,showNext:false,errorMode:'stop',spaceSkips:false,
   font:'Consolas, Menlo, "DejaVu Sans Mono", monospace',whitespace:'none',cursor:'block',sound:'none',volume:50,dailyGoal:0,showKb:true,heat:true,quoteSet:'all',testSec:30
-},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter'},coins:0,badges:['starter'],walletAt:0};
+},history:[],cpos:0,unlockK:6,unlockKen:6,adjAt:0,profile:{name:'',badge:'starter',theme:'ember',layout:'classic'},coins:0,badges:['starter'],themes:['ember'],layouts:['classic'],walletAt:0};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({name:'',badge:'starter'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),walletAt:s.walletAt||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -499,9 +499,36 @@ const BADGES=[
  {id:'bolt',name:'Bolt',glyph:'\u26a1',price:400,ring:'#f5c542'},
  {id:'crown',name:'Crown',glyph:'\ud83d\udc51',price:900,ring:'#f0b429'},
  {id:'laurel',name:'Laurel',glyph:'\ud83c\udfc6',price:2000,ring:'#c98bff'},
- {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:4000,ring:'#6bd6ff'}
+ {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:4000,ring:'#6bd6ff'},
+ {id:'nova',name:'Nova',glyph:'\ud83c\udf1f',price:8000,ring:'#ffd166'},
+ {id:'nebula',name:'Nebula',glyph:'\ud83c\udf0c',price:16000,ring:'#b388ff'},
+ {id:'legend',name:'Legend',glyph:'\u269c',price:32000,ring:'#ff5a7a'}
 ];
 const FLAME='<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 0-6.2 6.6-6.2 11.6a6.2 6.2 0 0 0 12.4 0C18.2 8.6 12 2 12 2z"/><path class="in" d="M12 9.6c0 0-2.6 3.1-2.6 5.2a2.6 2.6 0 0 0 5.2 0C14.6 12.7 12 9.6 12 9.6z"/></svg>';
+const THEMES=[
+ {id:'ember',name:'Ember',price:0,sw:['#1d1214','#2b171a','#ff6b6b']},
+ {id:'midnight',name:'Midnight',price:300,sw:['#0e1420','#161f2e','#5b9dff']},
+ {id:'forest',name:'Forest',price:300,sw:['#0f1612','#16201a','#5fd08a']},
+ {id:'grape',name:'Grape',price:400,sw:['#14101d','#1c1728','#b07bff']},
+ {id:'mono',name:'Mono',price:250,sw:['#141516','#1d1f21','#b9c0c6']},
+ {id:'paper',name:'Paper',price:600,sw:['#f7f3ec','#efe9df','#c0392b']}
+];
+const LAYOUTS=[
+ {id:'classic',name:'Classic',price:0,d:'Header, numbers, text, keyboard - the normal page.'},
+ {id:'focus',name:'Focus',price:450,d:'No numbers or letter chips, big centred text. Just you and the words.'},
+ {id:'wide',name:'Wide',price:450,d:'Wider page and larger text, made for a big screen.'},
+ {id:'compact',name:'Compact',price:350,d:'Everything smaller and tighter, so more text fits on a small phone.'}
+];
+function ownsTheme(id){return (state.themes||['ember']).indexOf(id)>=0}
+function ownsLayout(id){return (state.layouts||['classic']).indexOf(id)>=0}
+function themeById(id){return THEMES.filter(x=>x.id===id)[0]||THEMES[0]}
+function layoutById(id){return LAYOUTS.filter(x=>x.id===id)[0]||LAYOUTS[0]}
+function applyStyle(){
+  const p=prof();
+  const t=ownsTheme(p.theme)?p.theme:'ember',l=ownsLayout(p.layout)?p.layout:'classic';
+  document.body.setAttribute('data-theme',t);
+  document.body.setAttribute('data-layout',l);
+}
 function escA(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function badgeById(id){const b=BADGES.filter(x=>x.id===id)[0];return b||BADGES[0]}
 function prof(){if(!state.profile)state.profile={name:'',badge:'starter'};return state.profile}
@@ -553,6 +580,25 @@ function openProfile(){
     html+='<div class="badgecard'+(eq?' eq':'')+'">'+badgeHtml(b)+'<div class="bn">'+b.name+'</div><div class="bp">'+(b.price?b.price+' coins':'Free')+'</div>'+btn+'</div>';
   });
   html+='</div>';
+  html+='<h3>Colours</h3><p class="legend">Themes recolour the whole site. Buy one once, switch whenever you like.</p><div class="shopgrid">';
+  THEMES.forEach(t=>{
+    const has=ownsTheme(t.id),eq=p.theme===t.id;
+    let btn;
+    if(eq)btn='<button disabled>In use</button>';
+    else if(has)btn='<button data-usetheme="'+t.id+'">Use</button>';
+    else btn='<button data-buytheme="'+t.id+'"'+(coins>=t.price?'':' disabled')+'>Buy</button>';
+    html+='<div class="stylecard'+(eq?' eq':'')+'"><span class="sw">'+t.sw.map(c=>'<i style="background:'+c+'"></i>').join('')+'</span><div class="sn">'+t.name+'</div><div class="sp">'+(t.price?t.price+' coins':'Free')+'</div>'+btn+'</div>';
+  });
+  html+='</div><h3>Layouts</h3><p class="legend">Layouts change how the page is arranged, not the colours.</p><div class="shopgrid">';
+  LAYOUTS.forEach(l=>{
+    const has=ownsLayout(l.id),eq=p.layout===l.id;
+    let btn;
+    if(eq)btn='<button disabled>In use</button>';
+    else if(has)btn='<button data-uselayout="'+l.id+'">Use</button>';
+    else btn='<button data-buylayout="'+l.id+'"'+(coins>=l.price?'':' disabled')+'>Buy</button>';
+    html+='<div class="stylecard'+(eq?' eq':'')+'" title="'+escA(l.d)+'"><span class="lay p-'+l.id+'"><i></i><i></i><i></i><i></i></span><div class="sn">'+l.name+'</div><div class="sp">'+(l.price?l.price+' coins':'Free')+'</div>'+btn+'</div>';
+  });
+  html+='</div>';
   $('profileBody').innerHTML=html;
   $('pName').onchange=()=>{prof().name=$('pName').value.trim().slice(0,24);state.walletAt=Date.now();save();renderProfile();pushSoon()};
   Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buy]'),b=>{
@@ -568,6 +614,26 @@ function openProfile(){
   });
   Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-equip]'),b=>{
     b.onclick=()=>{prof().badge=b.getAttribute('data-equip');state.walletAt=Date.now();save();renderProfile();pushSoon();openProfile()};
+  });
+  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buytheme],button[data-usetheme]'),b=>{
+    b.onclick=()=>{
+      const buy=b.getAttribute('data-buytheme'),use=b.getAttribute('data-usetheme'),id=buy||use;
+      if(!id)return;
+      const th=themeById(id);
+      if(buy){if(ownsTheme(id)||(state.coins||0)<th.price)return;state.coins=(state.coins||0)-th.price;state.themes=(state.themes||['ember']).concat([id])}
+      prof().theme=id;state.walletAt=Date.now();applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy)toast('Unlocked '+th.name);
+    };
+  });
+  Array.prototype.forEach.call($('profileBody').querySelectorAll('button[data-buylayout],button[data-uselayout]'),b=>{
+    b.onclick=()=>{
+      const buy=b.getAttribute('data-buylayout'),use=b.getAttribute('data-uselayout'),id=buy||use;
+      if(!id)return;
+      const lo=layoutById(id);
+      if(buy){if(ownsLayout(id)||(state.coins||0)<lo.price)return;state.coins=(state.coins||0)-lo.price;state.layouts=(state.layouts||['classic']).concat([id])}
+      prof().layout=id;state.walletAt=Date.now();applyStyle();save();renderProfile();pushSoon();openProfile();
+      if(buy)toast('Unlocked '+lo.name);
+    };
   });
   $('profilePanel').classList.remove('hidden');
 }
@@ -910,7 +976,7 @@ function mergeState(a,b){
   const sa=a.settingsAt||0,sb=b.settingsAt||0;const useB=sa!==sb?sb>sa:(b.history||[]).length>(a.history||[]).length;
   // the wallet (coins, badges, profile) comes from whichever device changed it last, so spending is not undone by a sync
   const w=(a.walletAt||0)>=(b.walletAt||0)?a:b;
-  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({name:'',badge:'starter'},w.profile||{}),coins:w.coins||0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0)};
+  return{settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},w.profile||{}),coins:w.coins||0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0)};
 }
 async function post(path,body){
   const res=await fetch(SYNC_URL+path,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify(body)});
@@ -926,7 +992,7 @@ async function doSync(manual){
     const r1=await post('/load',{name:syncCfg.name,pass:syncCfg.pass});
     if(r1.status==='ok'&&r1.data&&r1.data.settings){
       const before=state.history.length;
-      state=mergeState(state,r1.data);save();renderProfile();
+      state=mergeState(state,r1.data);save();applyStyle();renderProfile();
       if(booting&&view==='practice'&&!started)newLesson();render();
       if(manual||state.history.length!==before)syncMsg('Synced. Loaded progress from the cloud.');
     }
@@ -988,7 +1054,7 @@ $('btnExport').onclick=()=>{
 $('fileImport').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({name:'',badge:'starter'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),walletAt:s.walletAt||0};save();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
+  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({name:'',badge:'starter',theme:'ember',layout:'classic'},s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0};save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
   r.readAsText(f);
 };
 $('btnReset').onclick=()=>{if(confirm('Delete all saved progress on this device? If cloud sync is on, it will come back from the cloud on the next sync.')){state=JSON.parse(JSON.stringify(defaults));save();showView();render();$('dataMsg').textContent='Reset.'}};
@@ -1005,6 +1071,6 @@ if(COARSE){
     else if(d&&d.length===1)onKeyDown({key:d,code:'',getModifierState:()=>false,preventDefault(){}});
   });
 }
-logoInit();buildKb();render();renderProfile();showView();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
+logoInit();buildKb();applyStyle();render();renderProfile();showView();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
 window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
 })();
