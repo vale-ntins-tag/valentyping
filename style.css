@@ -327,3 +327,4 @@ body[data-layout="compact"] #tabs{margin-bottom:10px}
 }
 .card h3{margin:22px 0 6px;color:var(--strong2);font-size:15px}
 .card .legend{color:var(--muted);font-size:12.5px;margin:4px 0 0;line-height:1.45}
+.fineprint{color:var(--muted3);font-size:11px;line-height:1.4;margin:16px 0 0;opacity:.85}
