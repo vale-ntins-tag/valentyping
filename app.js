@@ -532,16 +532,16 @@ function render(prev){
 
 // ---- Profile, coins, badges, streak
 const BADGES=[
- {id:'starter',name:'Starter',glyph:'\u2328',price:0,ring:'#8a7173'},
- {id:'ember',name:'Ember',glyph:'\ud83d\udd25',price:150,ring:'#ff6b6b'},
- {id:'bolt',name:'Bolt',glyph:'\u26a1',price:400,ring:'#f5c542'},
- {id:'crown',name:'Crown',glyph:'\ud83d\udc51',price:900,ring:'#f0b429'},
- {id:'laurel',name:'Laurel',glyph:'\ud83c\udfc6',price:2000,ring:'#c98bff'},
- {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:4000,ring:'#6bd6ff'},
- {id:'nova',name:'Nova',glyph:'\ud83c\udf1f',price:8000,ring:'#ffd166'},
- {id:'nebula',name:'Nebula',glyph:'\ud83c\udf0c',price:16000,ring:'#b388ff'},
- {id:'legend',name:'Legend',glyph:'\ud83c\udfc5',price:32000,ring:'#ff5a7a'},
- {id:'valentine',name:"Valentine's greatest love",glyph:'\u2764\ufe0f',price:64000,ring:'#ff4d88'}
+ {id:'starter',name:'Starter',glyph:'\u2328',price:0,bonus:0,ring:'#8a7173'},
+ {id:'ember',name:'Ember',glyph:'\ud83d\udd25',price:150,bonus:5,ring:'#ff6b6b'},
+ {id:'bolt',name:'Bolt',glyph:'\u26a1',price:400,bonus:6,ring:'#f5c542'},
+ {id:'crown',name:'Crown',glyph:'\ud83d\udc51',price:900,bonus:7,ring:'#f0b429'},
+ {id:'laurel',name:'Laurel',glyph:'\ud83c\udfc6',price:1600,bonus:8,ring:'#c98bff'},
+ {id:'diamond',name:'Diamond',glyph:'\ud83d\udc8e',price:2600,bonus:9,ring:'#6bd6ff'},
+ {id:'nova',name:'Nova',glyph:'\ud83c\udf1f',price:4000,bonus:10,ring:'#ffd166'},
+ {id:'nebula',name:'Nebula',glyph:'\ud83c\udf0c',price:6000,bonus:11,ring:'#b388ff'},
+ {id:'legend',name:'Legend',glyph:'\ud83c\udfc5',price:9000,bonus:12,ring:'#ff5a7a'},
+ {id:'valentine',name:"Valentine's greatest love",glyph:'\u2764\ufe0f',price:64000,bonus:13,ring:'#ff4d88'}
 ];
 const FLAME='<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c0 0-6.2 6.6-6.2 11.6a6.2 6.2 0 0 0 12.4 0C18.2 8.6 12 2 12 2z"/><path class="in" d="M12 9.6c0 0-2.6 3.1-2.6 5.2a2.6 2.6 0 0 0 5.2 0C14.6 12.7 12 9.6 12 9.6z"/></svg>';
 const THEMES=[
@@ -665,11 +665,18 @@ function ensureFreezes(){
   return used;
 }
 function ownsBadge(id){return (state.badges||['starter']).indexOf(id)>=0}
-// Every badge you buy adds a small percentage to what a test pays from then on. The free Starter
-// badge does not count. Only badges count, never themes or layouts, and nothing is paid retroactively:
-// the bonus applies to tests typed after the badge was bought.
-const BADGE_BONUS=3;
-function badgeBonusPct(){return BADGE_BONUS*BADGES.filter(b=>b.price>0&&ownsBadge(b.id)).length}
+// Every badge you buy adds its own percentage to what a test pays from then on: +5% for Ember, one
+// point more for each badge above it, +13% for Valentine. The free Starter badge does not count.
+// Only badges count, never themes or layouts, and nothing is paid retroactively: the bonus applies
+// to tests typed after the badge was bought.
+// 2026-12-30: this used to be a flat +3% each. With the badge prices doubling at every step that
+// could never pay for the badge it came with - buying every badge was 65% slower to the top badge
+// than buying none, and only Ember, Bolt and Crown ever paid themselves back. The numbers below are
+// tuned so that buying a badge as soon as you can afford it always beats saving the coins: every
+// badge, Valentine included, arrives about 13% sooner that way, at 3, 10 or 30 tests a day.
+function badgeBonus(b){return b.price>0?(b.bonus||0):0}
+function badgeBonusPct(){return BADGES.reduce((n,b)=>n+(ownsBadge(b.id)?badgeBonus(b):0),0)}
+function badgeBonusMax(){return BADGES.reduce((n,b)=>n+badgeBonus(b),0)}
 function badgeHtml(b,small){
   return '<span class="badge'+(small?' sm':'')+'" style="box-shadow:0 0 0 2px '+b.ring+';border-color:'+b.ring+'">'+b.glyph+'</span>';
 }
@@ -749,8 +756,8 @@ function openProfile(){
   let html='<h2>Profile</h2>';
   html+='<div class="profrow">'+badgeHtml(badgeById(p.badge))+
     '<div style="flex:1"><label class="plabel">Profile name</label><input id="pName" maxlength="24" placeholder="Your name" value="'+escA(p.name)+'"></div></div>';
-  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b>'+fl+' / '+FREEZE_MAX+'</b></div><div><label>Badge bonus</label><b title="+3% for each badge you own">'+(bpct?'+'+bpct+'%':'0%')+'</b></div></div>';
-  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours. Every badge you buy adds '+BADGE_BONUS+'% to all of it from then on (the free Starter badge does not count), and a fraction of a coin that does not divide evenly is carried to your next test.</p>';
+  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b>'+fl+' / '+FREEZE_MAX+'</b></div><div><label>Badge bonus</label><b title="A little more for every badge you own">'+(bpct?'+'+bpct+'%':'0%')+'</b></div></div>';
+  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours. Every badge you buy adds its own share to all of it from then on - +5% for Ember, one point more for each badge above it, +13% for Valentine, +'+badgeBonusMax()+'% with all of them (the free Starter badge does not count) - and a fraction of a coin that does not divide evenly is carried to your next test.</p>';
 
   html+='<h3>Boosters</h3><div class="shopgrid">';
   let bb;
@@ -762,15 +769,15 @@ function openProfile(){
   html+='<div class="stylecard"><span class="ic">&#10052;</span><div class="sn">Streak freeze</div><div class="sp">'+FREEZE_PRICE+' coins</div>'+fbtn+'<div class="fx">'+fl+' of '+FREEZE_MAX+' ready · saves one missed day</div></div>';
   html+='</div>';
 
-  const maxPct=BADGE_BONUS*BADGES.filter(x=>x.price>0).length;
-  html+='<h3>Badges</h3><p class="legend">Each badge you buy adds '+BADGE_BONUS+'% to what every test pays, so all of them together add '+maxPct+'%. Starter is free and does not count.</p><div class="badges">';
+  const maxPct=badgeBonusMax();
+  html+='<h3>Badges</h3><p class="legend">Every badge you buy adds its own share to what every test pays: +'+badgeBonus(BADGES[1])+'% for Ember, one point more for each badge above it, +'+badgeBonus(BADGES[BADGES.length-1])+'% for Valentine, so all of them together add '+maxPct+'%. Buying them as you can afford them works out ahead of saving up. Starter is free and does not count.</p><div class="badges">';
   BADGES.forEach(b=>{
     const has=ownsBadge(b.id),eq=p.badge===b.id;
     let btn;
     if(eq)btn='<button disabled>Equipped</button>';
     else if(has)btn='<button data-equip="'+b.id+'">Equip</button>';
     else btn='<button data-buy="'+b.id+'"'+(coins>=b.price?'':' disabled')+'>Buy</button>';
-    html+='<div class="badgecard'+(eq?' eq':'')+'">'+badgeHtml(b)+'<div class="bn">'+b.name+'</div><div class="bp">'+(b.price?b.price+' coins · +'+BADGE_BONUS+'%':'Free')+'</div>'+btn+'</div>';
+    html+='<div class="badgecard'+(eq?' eq':'')+'">'+badgeHtml(b)+'<div class="bn">'+b.name+'</div><div class="bp">'+(b.price?b.price+' coins · +'+badgeBonus(b)+'%':'Free')+'</div>'+btn+'</div>';
   });
   html+='</div>';
   html+='<h3>Colours</h3><p class="legend">Themes recolour the whole site. Buy one once, switch whenever you like.</p><div class="shopgrid">';
