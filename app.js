@@ -53,6 +53,10 @@ function buildKb(){
   charMap[' ']={k:'Space',s:false};
 }
 function shiftSide(ch){const m=charMap[ch];return m&&m.s?(H(m.k)==='L'?'ShiftRight':'ShiftLeft'):null}
+// B sits in the middle of the keyboard and both hands reach it, so it is the one letter with
+// no fixed Shift side: either Shift counts, and only a missing Shift is an error.
+const EITHER_SHIFT=/^[bB]$/;
+function shiftName(ch){return EITHER_SHIFT.test(ch)?'either':(shiftSide(ch)==='ShiftLeft'?'LEFT':'RIGHT')}
 
 // ---- Lesson generation
 function rnd(a){return a[Math.floor(Math.random()*a.length)]}
@@ -303,6 +307,26 @@ function snapTimed(){
   const base=spans[0]?spans[0].offsetTop:0;
   box.scrollTop=Math.max(0,top-base);
 }
+// On a laptop the typing text takes whatever height the rest of the page leaves, so the whole
+// page fits on one screen without scrolling: the biggest text that still fits is picked.
+function fitText(){
+  const box=$('textBox');
+  if(!box)return;
+  if(window.innerWidth<701){box.style.fontSize='';sizeTimedBox();return}
+  const tries=[56,52,48,44,40,36,33,30,27,24,21,19];
+  // the page is as tall as the window whenever the content is shorter, so compare against the
+  // bottom of the last block instead of the document height
+  const tail=()=>{const e=$('shiftNote')||$('kb');const r=e?e.getBoundingClientRect():null;return r?r.bottom:document.scrollingElement.scrollHeight};
+  let picked=0;
+  for(let i=0;i<tries.length;i++){
+    box.style.fontSize=tries[i]+'px';
+    sizeTimedBox();
+    if(tail()<=window.innerHeight-20){picked=tries[i];break}
+  }
+  if(!picked)box.style.fontSize=tries[tries.length-1]+'px';
+  sizeTimedBox();
+  snapTimed();
+}
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
 function pairKey(i){const a=text[i-1],b=text[i];if(a&&b&&/^[a-zäöüß]$/i.test(a)&&/^[a-zäöüß]$/i.test(b))return(a+b).toLowerCase();return null}
@@ -329,6 +353,7 @@ function newLesson(){
   });
   sizeTimedBox();
   mark();
+  fitText();
   const hint=$('hint');
   if(hint)hint.textContent=isTimed()?'Press any key to start the '+testSecs()+' s test. Esc = new test.':'Click here and start typing. Esc = new lesson.';
   updateTimer(performance.now());
@@ -345,12 +370,13 @@ function mark(){
   const m=charMap[ch],side=shiftSide(ch);
   if(S().showNext&&m){
     if(keyEls[m.k])keyEls[m.k].classList.add('next');
-    if(side&&keyEls[side])keyEls[side].classList.add('next');
+    if(side&&EITHER_SHIFT.test(ch)){if(keyEls.ShiftLeft)keyEls.ShiftLeft.classList.add('next');if(keyEls.ShiftRight)keyEls.ShiftRight.classList.add('next')}
+    else if(side&&keyEls[side])keyEls[side].classList.add('next');
     if(m.a&&keyEls.AltGr)keyEls.AltGr.classList.add('next');
   }
   snapTimed();
   const note=$('shiftNote');
-  if(S().shiftHint&&side)note.textContent='Use the '+(side==='ShiftLeft'?'LEFT':'RIGHT')+' Shift';
+  if(S().shiftHint&&side)note.textContent=EITHER_SHIFT.test(ch)?'B takes either Shift':'Use the '+(side==='ShiftLeft'?'LEFT':'RIGHT')+' Shift';
   else if(S().shiftHint&&m&&m.a)note.textContent='Use '+ALTNAME;
   else note.textContent='';
 }
@@ -426,7 +452,11 @@ function onKeyDown(e){
   let ok=e.key===exp,shiftWrong=false;
   if(ok&&S().shiftRule&&!COARSE){
     const side=shiftSide(exp);
-    if(side){const other=side==='ShiftLeft'?'ShiftRight':'ShiftLeft';if(!shiftDown[side]||shiftDown[other]){ok=false;shiftWrong=true;if(keyEls[side]){keyEls[side].classList.add('hint');setTimeout(()=>keyEls[side].classList.remove('hint'),700)}}}
+    if(side&&EITHER_SHIFT.test(exp)){
+      if(!shiftDown.ShiftLeft&&!shiftDown.ShiftRight){ok=false;shiftWrong=true}
+    }else if(side){
+      const other=side==='ShiftLeft'?'ShiftRight':'ShiftLeft';if(!shiftDown[side]||shiftDown[other]){ok=false;shiftWrong=true;if(keyEls[side]){keyEls[side].classList.add('hint');setTimeout(()=>keyEls[side].classList.remove('hint'),700)}}
+    }
   }
   const pk=pairKey(pos);
   total++;
@@ -447,10 +477,10 @@ function onKeyDown(e){
     lit(kel,'pressbad');logoLit(e.key,true);
     if(S().errorMode==='backspace'){
       wrong.push(e.key);spans[pos].className='c bad';spans[pos].textContent=e.key===' '?'·':e.key;
-      if(shiftWrong)$('shiftNote').textContent='Wrong Shift. Delete the red letter with Backspace, then use the '+(shiftSide(exp)==='ShiftLeft'?'LEFT':'RIGHT')+' Shift.';else mark();
+      if(shiftWrong){const sn=shiftName(exp);$('shiftNote').textContent='Wrong Shift. Delete the red letter with Backspace, then use '+(sn==='either'?'either Shift':'the '+sn+' Shift')+'.'}else mark();
     }else if(S().errorMode==='stop'){
       curErr=true;spans[pos].classList.add('bad');const sp=spans[pos];setTimeout(()=>sp.classList.remove('bad'),180);
-      if(shiftWrong)$('shiftNote').textContent='Wrong Shift. Use the '+(shiftSide(exp)==='ShiftLeft'?'LEFT':'RIGHT')+' Shift for this one.';
+      if(shiftWrong){const sn=shiftName(exp);$('shiftNote').textContent='Wrong Shift. Use '+(sn==='either'?'either Shift':'the '+sn+' Shift')+' for this one.'}
     }else{
       spans[pos].className='c bad';pos++;tick(now);
       if(pos>=text.length)finish(now);else mark();
@@ -1218,6 +1248,7 @@ function fitKb(){
 }
 window.addEventListener('resize',fitKb);
 window.addEventListener('resize',sizeTimedBox);
+window.addEventListener('resize',fitText);
 
 // ---- Settings UI
 const SCHEMA=[
@@ -1439,7 +1470,7 @@ if(COARSE){
     else if(d&&d.length===1)onKeyDown({key:d,code:'',getModifierState:()=>false,preventDefault(){}});
   });
 }
-logoInit();buildKb();applyStyle();render();renderProfile();showView();
+logoInit();buildKb();applyStyle();render();renderProfile();showView();fitText();
 // the booster chip and the streak flame are time-based, so refresh them while the page sits open
 setInterval(function(){renderProfile()},60000);
 const retro=migrateCoins();

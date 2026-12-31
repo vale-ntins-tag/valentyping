@@ -384,3 +384,35 @@ body[data-theme="paper"] #textBox span.just{background:rgba(0,0,0,.10);box-shado
 .demo.cur-neon{color:var(--accent);text-shadow:0 0 10px var(--accent)}
 .demo.cur-comet{color:var(--accent);box-shadow:inset 8px 0 10px -6px rgba(255,255,255,.5)}
 .demo.cur-rainbow{color:var(--accent);animation:curHue 3.4s linear infinite}
+
+/* Desktop: the chrome is compact and the typing text takes what is left of the window, so
+   the whole page fits on one screen without scrolling (sized by fitText() in app.js). */
+@media (min-width:701px){
+  header{padding:6px 16px}
+  h1{font-size:20px}
+  nav button{padding:5px 11px;font-size:12.5px;margin-left:6px}
+  main{padding:6px 16px}
+  #tabs{margin-bottom:6px}
+  #tabs button{padding:5px 12px;font-size:12.5px}
+  .metrics{gap:22px;margin-bottom:6px}
+  .metrics label{font-size:10px;letter-spacing:.6px}
+  .metrics b{font-size:17px}
+  .metrics i{font-size:10.5px}
+  #lbar{margin:0 8px 5px;gap:3px}
+  #lbar .chip{min-width:20px;height:20px;font-size:10.5px}
+  #lbar .lbl,#lbar .lbl2{font-size:10.5px}
+  .timer{margin:0 8px 4px;font-size:12px}
+  .timer b{font-size:15px}
+  #hint{margin:2px 8px 5px;font-size:11px}
+  #kb{margin-top:5px;padding:6px}
+  .krow{gap:3px;margin-bottom:3px}
+  .k{height:25px;min-width:25px;font-size:9px}
+  .k small{font-size:7px}
+  /* the timer already says how the test starts, so the hint line is not needed there */
+  #textBox.timed ~ #hint{display:none}
+  #shiftNote{font-size:11px;min-height:12px}
+  body[data-layout="wide"] .metrics{gap:26px;font-size:12px}
+  body[data-layout="wide"] .metrics b{font-size:18px}
+  body[data-layout="compact"] .metrics b{font-size:17px}
+  body[data-layout="compact"] #kb{padding:6px}
+}
