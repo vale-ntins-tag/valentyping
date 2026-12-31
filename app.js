@@ -1343,10 +1343,9 @@ async function doSync(manual){
 function pushSoon(){
   if(!syncCfg)return;
   syncDirty=true;dirtyTests++;clearTimeout(syncTimer);
-  // Background sync: every 5 tests, or 2.5 s after the last one. The window without a copy in
-  // the cloud is kept short on purpose: the sync on close is only guaranteed for small states,
-  // so a test typed just before the app is closed is the one most likely to be missing there.
-  syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1200:2500);
+  // background sync: every 5 tests, or 10 s after the last test (his choice, so a pause between
+  // tests does not sync each one); also when the tab is hidden or closed
+  syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1500:10000);
 }
 function flushSync(){
   if(!syncCfg||!(syncDirty||syncInflight))return;
