@@ -349,7 +349,7 @@ function newLesson(){
   const words=tokens(isTimed()?timedWordCount():S().words,isTimed()?'words':null);
   text=words.join(' ').split('');
   pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
-  const box=$('textBox');box.innerHTML='';spans=[];curSpan=null;
+  const box=$('textBox');box.innerHTML='';spans=[];curSpan=null;caretEl=null;
   box.classList.toggle('timed',isTimed());
   box.scrollTop=0;timedRow=-1;
   box.style.fontFamily=S().font;
@@ -376,17 +376,24 @@ function prewarm(){
 function clearNext(){Object.values(keyEls).forEach(e=>e.classList.remove('next'))}
 // Only the letter the caret leaves and the one it arrives on are touched. Restyling every span
 // on every keystroke made each key a full pass over the text, which is what made typing feel heavy.
-let curSpan=null;
-// Only the letter the caret leaves and the one it arrives on are touched: restyling every span
-// on every keystroke made each key a full pass over the text.
+let curSpan=null,caretEl=null;
+// The caret is its own element, laid over the letter being typed and moved with a short CSS
+// transition, so it glides instead of jumping. It carries the same .cur classes as before, so
+// every cursor shape and effect still works; the letter underneath only takes the ink colour.
 function paintCursor(i){
+  const box=$('textBox');
+  if(!box)return;
+  if(!caretEl){caretEl=document.createElement('div');caretEl.id='caret';box.appendChild(caretEl)}
   const s=(!done&&i>=0)?spans[i]:null;
-  if(curSpan&&curSpan!==s)curSpan.classList.remove('cur','cur-box','cur-line','cur-under');
-  if(!s){curSpan=null;return}
-  if(!s.classList.contains('cur')){
-    s.classList.add('cur');
-    if(S().cursor!=='block')s.classList.add('cur-'+(S().cursor==='box'?'box':S().cursor==='line'?'line':'under'));
-  }
+  if(curSpan&&curSpan!==s)curSpan.classList.remove('curink');
+  if(!s){curSpan=null;caretEl.style.display='none';return}
+  const shape=S().cursor;
+  caretEl.className='cur'+(shape==='block'?'':' cur-'+(shape==='box'?'box':shape==='line'?'line':'under'));
+  caretEl.style.width=s.offsetWidth+'px';
+  caretEl.style.height=s.offsetHeight+'px';
+  caretEl.style.transform='translate('+s.offsetLeft+'px,'+s.offsetTop+'px)';
+  caretEl.style.display='block';
+  s.classList.add('curink');
   curSpan=s;
 }
 function mark(){
