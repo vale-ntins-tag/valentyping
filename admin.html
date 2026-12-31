@@ -119,6 +119,24 @@ function when(t){if(!t)return '-';const mins=Math.round((Date.now()-t)/60000);
   const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 function shortDay(t){return new Date(t).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
 function dur(ms){const m=Math.round((ms||0)/60000);if(m<60)return m+' min';const h=Math.floor(m/60);return h+' h '+(m%60)+' min'}
+// Typed time = time actually spent typing, the same rule the site uses since 29 Dec:
+// entries saved before that change were timed as wall clock from the first to the last
+// keystroke, so a test left open counted its idle time. Those are rebuilt from the
+// per-key timings, where every gap is already capped at 2.5 s.
+function typingMs(x){
+  let s=0;const l=x&&x.l;
+  if(l)for(const k in l){const a=l[k];if(a&&a[2]>0)s+=a[2]}
+  return s;
+}
+function durMs(x){
+  if(!x)return 0;
+  const ms=x.ms||0;
+  if(x.sec)return Math.min(ms,x.sec*1000+500);
+  const act=typingMs(x);
+  if(act>0)return ms>act*1.5+8000?Math.max(act,500):ms;
+  const chars=x.chars||0;
+  return Math.min(ms,Math.max(chars*2500+8000,2000));
+}
 function readAcc(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function table(head,rows,cls){
   if(!rows.length)return '<div class="card">No data yet.</div>';
@@ -188,7 +206,7 @@ function vtCard(u){
   const h=(st.history||[]).slice().sort((a,b)=>a.t-b.t);
   const last=h.slice(-20),last40=h.slice(-40);
   const a=vtAgg(h);
-  const typed=h.reduce((n,x)=>n+(x.ms||0),0);
+  const typed=h.reduce((n,x)=>n+durMs(x),0);
   const dayKeys=Object.keys(a.days).map(Number).sort((x,y)=>x-y);
   const streakDays=new Set(dayKeys);(st.frozenDays||[]).forEach(t=>streakDays.add(dayStart(t)));
   const today=dayStart(Date.now());
