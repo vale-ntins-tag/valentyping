@@ -295,6 +295,7 @@ function sizeTimedBox(){
   const h=Math.round(lh*TIMED_ROWS+pad)+'px';
   box.style.height=h;box.style.minHeight=h;box.style.maxHeight=h;
 }
+let rowTween=null;
 function snapTimed(){
   const box=$('textBox');
   if(!box||!box.classList.contains('timed')||done)return;
@@ -305,7 +306,15 @@ function snapTimed(){
   timedRow=top;
   // line 0 sits at scrollTop 0, so every further row scrolls up by exactly one row
   const base=spans[0]?spans[0].offsetTop:0;
-  box.scrollTop=Math.max(0,top-base);
+  const to=Math.max(0,top-base),from=box.scrollTop;
+  if(rowTween){cancelAnimationFrame(rowTween);rowTween=null}
+  if(Math.abs(to-from)<1){box.scrollTop=to;return}
+  // a short ease so the row slides up instead of jumping; it always ends exactly on the row
+  const t0=performance.now(),dur=110;
+  const step=t=>{const k=Math.min(1,(t-t0)/dur);box.scrollTop=from+(to-from)*(1-Math.pow(1-k,3));if(k<1)rowTween=requestAnimationFrame(step);else{rowTween=null;box.scrollTop=to}};
+  rowTween=requestAnimationFrame(step);
+  // if animation frames are throttled the row still has to end where the caret is
+  setTimeout(()=>{if(rowTween){cancelAnimationFrame(rowTween);rowTween=null;box.scrollTop=to}},dur+140);
 }
 // On a laptop the typing text takes whatever height the rest of the page leaves, so the whole
 // page fits on one screen without scrolling: the biggest text that still fits is picked.
@@ -325,6 +334,8 @@ function fitText(){
   }
   if(!picked)box.style.fontSize=tries[tries.length-1]+'px';
   sizeTimedBox();
+  // the letters move when the text size changes, so the caret has to follow
+  paintCursor(pos+wrong.length);
   snapTimed();
 }
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
@@ -366,6 +377,8 @@ function clearNext(){Object.values(keyEls).forEach(e=>e.classList.remove('next')
 // Only the letter the caret leaves and the one it arrives on are touched. Restyling every span
 // on every keystroke made each key a full pass over the text, which is what made typing feel heavy.
 let curSpan=null;
+// Only the letter the caret leaves and the one it arrives on are touched: restyling every span
+// on every keystroke made each key a full pass over the text.
 function paintCursor(i){
   const s=(!done&&i>=0)?spans[i]:null;
   if(curSpan&&curSpan!==s)curSpan.classList.remove('cur','cur-box','cur-line','cur-under');
@@ -709,12 +722,17 @@ function acctName(){try{const c=JSON.parse(localStorage.getItem('valentyping.syn
 // more than it should. Applied once per account: if she changes the target in Settings
 // afterwards, that stands.
 const FIXED_TARGET={anna:{wpm:40,auto:false}};
+// Monkeytype's default: a wrong key is marked and typing carries on. His account gets that
+// once, because that is the setting he wants to try; he can change it back in Settings.
+const FIXED_ERROR={valentin:{mode:'continue'}};
 function applyFixedTarget(){
+  let changed=false;
   const f=FIXED_TARGET[acctName()];
-  if(!f||S().tgtFix)return false;
-  S().targetWpm=f.wpm;S().autoAdjust=f.auto;S().tgtFix=1;S().settingsAt=Date.now();
-  save();
-  return true;
+  if(f&&!S().tgtFix){S().targetWpm=f.wpm;S().autoAdjust=f.auto;S().tgtFix=1;changed=true}
+  const e=FIXED_ERROR[acctName()];
+  if(e&&!S().errFix){S().errorMode=e.mode;S().errFix=1;changed=true}
+  if(changed){S().settingsAt=Date.now();save()}
+  return changed;
 }
 function badgeById(id){
   let b=BADGES.filter(x=>x.id===id)[0]||BADGES[0];
