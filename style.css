@@ -12,7 +12,7 @@ main{max-width:980px;margin:0 auto;padding:24px 20px}
 .metrics i{font-style:normal;font-size:13px}
 .up{color:var(--warm)}.down{color:var(--bad2)}
 #textBox{font-family:Consolas,Menlo,"DejaVu Sans Mono",monospace;font-size:28px;line-height:1.65;outline:none;padding:6px 10px;border-radius:8px;min-height:150px;color:var(--untyped);position:relative}
-#textBox.timed{max-height:8.25em;overflow:hidden}
+#textBox.timed{overflow:hidden}
 #textBox .w{display:inline-block;white-space:nowrap}
 #textBox span.c{position:relative}
 #textBox .ok{color:var(--typed)}

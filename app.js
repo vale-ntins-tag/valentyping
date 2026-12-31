@@ -277,6 +277,32 @@ function timedWordCount(){
   const wpm=(last&&last.wpm>10)?last.wpm:(S().targetWpm||30);
   return Math.min(500,Math.max(20,Math.ceil(sec*wpm/60*1.35)+6));
 }
+// The test view shows exactly three rows of text and moves on by a row as soon as one is
+// finished, so the row being typed never drops below the fold and the page never has to be
+// scrolled while the clock runs.
+const TIMED_ROWS=3;
+let timedRow=-1;
+function sizeTimedBox(){
+  const box=$('textBox');if(!box)return;
+  if(!box.classList.contains('timed')){box.style.height='';box.style.minHeight='';box.style.maxHeight='';return}
+  const cs=getComputedStyle(box);
+  const lh=parseFloat(cs.lineHeight)||Math.round((parseFloat(cs.fontSize)||20)*1.6);
+  const pad=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+  const h=Math.round(lh*TIMED_ROWS+pad)+'px';
+  box.style.height=h;box.style.minHeight=h;box.style.maxHeight=h;
+}
+function snapTimed(){
+  const box=$('textBox');
+  if(!box||!box.classList.contains('timed')||done)return;
+  const cur=spans[pos+wrong.length];
+  if(!cur)return;
+  const top=Math.round(cur.offsetTop);
+  if(top===timedRow)return;
+  timedRow=top;
+  // line 0 sits at scrollTop 0, so every further row scrolls up by exactly one row
+  const base=spans[0]?spans[0].offsetTop:0;
+  box.scrollTop=Math.max(0,top-base);
+}
 const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
 function pairKey(i){const a=text[i-1],b=text[i];if(a&&b&&/^[a-zäöüß]$/i.test(a)&&/^[a-zäöüß]$/i.test(b))return(a+b).toLowerCase();return null}
@@ -290,7 +316,7 @@ function newLesson(){
   pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
   const box=$('textBox');box.innerHTML='';spans=[];
   box.classList.toggle('timed',isTimed());
-  box.scrollTop=0;
+  box.scrollTop=0;timedRow=-1;
   box.style.fontFamily=S().font;
   words.forEach((w,i)=>{
     const ws=document.createElement('span');ws.className='w';
@@ -301,6 +327,7 @@ function newLesson(){
     });
     box.appendChild(ws);box.appendChild(document.createTextNode(' '));
   });
+  sizeTimedBox();
   mark();
   const hint=$('hint');
   if(hint)hint.textContent=isTimed()?'Press any key to start the '+testSecs()+' s test. Esc = new test.':'Click here and start typing. Esc = new lesson.';
@@ -321,11 +348,7 @@ function mark(){
     if(side&&keyEls[side])keyEls[side].classList.add('next');
     if(m.a&&keyEls.AltGr)keyEls.AltGr.classList.add('next');
   }
-  const box2=$('textBox');
-  if(box2&&box2.classList.contains('timed')&&!done){
-    const cur=spans[pos+wrong.length];
-    if(cur){const lh=cur.offsetHeight||32;if(cur.offsetTop+lh>box2.scrollTop+box2.clientHeight)box2.scrollTop=cur.offsetTop+lh-box2.clientHeight}
-  }
+  snapTimed();
   const note=$('shiftNote');
   if(S().shiftHint&&side)note.textContent='Use the '+(side==='ShiftLeft'?'LEFT':'RIGHT')+' Shift';
   else if(S().shiftHint&&m&&m.a)note.textContent='Use '+ALTNAME;
@@ -1181,6 +1204,7 @@ function fitKb(){
   if(w>0&&w>avail)kb.style.zoom=(avail/w).toFixed(3);
 }
 window.addEventListener('resize',fitKb);
+window.addEventListener('resize',sizeTimedBox);
 
 // ---- Settings UI
 const SCHEMA=[
@@ -1319,8 +1343,10 @@ async function doSync(manual){
 function pushSoon(){
   if(!syncCfg)return;
   syncDirty=true;dirtyTests++;clearTimeout(syncTimer);
-  // background sync: every 5 tests, or 20 s after the last test (pause); also when the tab is hidden or closed
-  syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1500:10000);
+  // Background sync: every 5 tests, or 2.5 s after the last one. The window without a copy in
+  // the cloud is kept short on purpose: the sync on close is only guaranteed for small states,
+  // so a test typed just before the app is closed is the one most likely to be missing there.
+  syncTimer=setTimeout(()=>doSync(false),dirtyTests>=5?1200:2500);
 }
 function flushSync(){
   if(!syncCfg||!(syncDirty||syncInflight))return;
@@ -1331,6 +1357,8 @@ function flushSync(){
   }catch(e){}
 }
 window.addEventListener('pagehide',flushSync);
+// A phone usually backgrounds the app instead of unloading the page, so sync there too.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSync()});
 function syncUi(){
   const on=!!syncCfg;
   $('syncName').value=on?syncCfg.name:$('syncName').value;
