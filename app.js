@@ -484,7 +484,7 @@ function autoAdjust(){
   const N=Math.max(3,S().autoN),h=state.history;
   if(h.length-(state.adjAt||0)<N)return;
   const last=h.slice(-N);
-  const pass=last.filter(x=>x.wpm>=S().targetWpm&&x.acc>=95).length/N;
+  const pass=last.filter(x=>wpmOf(x)>=S().targetWpm&&x.acc>=95).length/N;
   if(pass>=0.7)S().targetWpm=Math.min(150,Math.round(S().targetWpm*1.05+0.5));
   else if(pass<=0.3)S().targetWpm=Math.max(15,Math.round(S().targetWpm*0.97));
   state.adjAt=h.length;state.settingsAt=Date.now();
@@ -511,6 +511,17 @@ function durMs(x){
   if(act>0)return ms>act*1.5+8000?Math.max(act,500):ms;
   const chars=x.chars||0;
   return Math.min(ms,Math.max(chars*2500+8000,2000));
+}
+// A test's speed with the same pause cap. Entries saved before 29 Dec were timed by the
+// wall clock, so a test with a pause in it also recorded a speed far too low; that fed
+// the target speed and dragged it down. Rebuilt here from the per-key timings.
+function wpmOf(x){
+  if(!x)return 0;
+  const ms=x.ms||0,real=durMs(x);
+  if(!ms||!real||real>=ms)return x.wpm||0;
+  let ok=0;const l=x.l||{};
+  for(const k in l){const a=l[k];if(a&&a[0]>0)ok+=a[0]}
+  return ok>0?(ok/5)/(real/60000):(x.wpm||0);
 }
 function todayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
 function render(prev){
