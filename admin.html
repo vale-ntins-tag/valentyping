@@ -272,7 +272,8 @@ function vtCard(u){
   const testBlock='<section><h3>Last tests</h3>'+table(['When','Mode','Speed','Accuracy','Coins','Length'],
     lastTests.map(x=>[when(x.t),esc(MODE_NAMES[x.mode]||x.mode||'-'),num(x.wpm)+' wpm',pct(x.acc),x.coins?('+'+num(x.coins)+(x.bx?' 2x':'')):'-',
       x.sec?x.sec+' s':(x.chars?num(x.chars)+' ch':'-')]))+'</section>';
-  const equipped=['Badge: '+((BADGE_NAMES[p.badge])||p.badge||'-'),
+  const badgeLabel=(u.name==='valentin'&&p.badge==='starter')?"Anna's greatest lover":((BADGE_NAMES[p.badge])||p.badge||'-');
+  const equipped=['Badge: '+badgeLabel,
     'Theme: '+((THEME_NAMES[p.theme])||p.theme||'-'),
     'Layout: '+((LAYOUT_NAMES[p.layout])||p.layout||'-'),
     'Glow: '+((GLOW_NAMES[p.glow])||p.glow||'-'),

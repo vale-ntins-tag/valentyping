@@ -631,7 +631,16 @@ function applyStyle(){
   document.body.setAttribute('data-cursorfx',cf);
 }
 function escA(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function badgeById(id){const b=BADGES.filter(x=>x.id===id)[0];return b||BADGES[0]}
+// One badge is personal: on his own account the free starter badge is his, with a cherry.
+// Cosmetic only - same id, same price (free), same bonus, same shop slot; only the picture,
+// the label and the ring change. Everyone else, Anna included, keeps the plain starter badge.
+const STARTER_FOR={valentin:{name:"Anna's greatest lover",glyph:'\ud83c\udf52',ring:'#c9184a'}};
+function acctName(){try{const c=JSON.parse(localStorage.getItem('valentyping.sync')||'null');return String((c&&c.name)||'').toLowerCase()}catch(e){return ''}}
+function badgeById(id){
+  let b=BADGES.filter(x=>x.id===id)[0]||BADGES[0];
+  if(b.id==='starter'){const o=STARTER_FOR[acctName()];if(o)b=Object.assign({},b,o)}
+  return b;
+}
 function prof(){if(!state.profile)state.profile=Object.assign({},PROF_DEF);return state.profile}
 // The wallet keeps what was earned and a ledger of what was bought. Coins are the difference, so two
 // devices that spend at the same time end up with one purchase per item instead of spending twice.
@@ -782,7 +791,8 @@ function openProfile(){
 
   const maxPct=badgeBonusMax();
   html+='<h3>Badges</h3><p class="legend">Every badge you buy adds its own share to what every test pays: +'+badgeBonus(BADGES[1])+'% for Ember, one point more for each badge above it, +'+badgeBonus(BADGES[BADGES.length-1])+'% for Valentine, so all of them together add '+maxPct+'%. Buying them as you can afford them works out ahead of saving up. Starter is free and does not count.</p><div class="badges">';
-  BADGES.forEach(b=>{
+  BADGES.forEach(b0=>{
+    const b=badgeById(b0.id);
     const has=ownsBadge(b.id),eq=p.badge===b.id;
     let btn;
     if(eq)btn='<button disabled>Equipped</button>';
