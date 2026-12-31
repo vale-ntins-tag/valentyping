@@ -338,7 +338,7 @@ function newLesson(){
   const words=tokens(isTimed()?timedWordCount():S().words,isTimed()?'words':null);
   text=words.join(' ').split('');
   pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
-  const box=$('textBox');box.innerHTML='';spans=[];
+  const box=$('textBox');box.innerHTML='';spans=[];curSpan=null;
   box.classList.toggle('timed',isTimed());
   box.scrollTop=0;timedRow=-1;
   box.style.fontFamily=S().font;
@@ -363,8 +363,21 @@ function prewarm(){
   if(window.requestIdleCallback)requestIdleCallback(f,{timeout:3000});else setTimeout(f,500);
 }
 function clearNext(){Object.values(keyEls).forEach(e=>e.classList.remove('next'))}
+// Only the letter the caret leaves and the one it arrives on are touched. Restyling every span
+// on every keystroke made each key a full pass over the text, which is what made typing feel heavy.
+let curSpan=null;
+function paintCursor(i){
+  const s=(!done&&i>=0)?spans[i]:null;
+  if(curSpan&&curSpan!==s)curSpan.classList.remove('cur','cur-box','cur-line','cur-under');
+  if(!s){curSpan=null;return}
+  if(!s.classList.contains('cur')){
+    s.classList.add('cur');
+    if(S().cursor!=='block')s.classList.add('cur-'+(S().cursor==='box'?'box':S().cursor==='line'?'line':'under'));
+  }
+  curSpan=s;
+}
 function mark(){
-  spans.forEach((s,i)=>{s.classList.remove('cur','cur-box','cur-line','cur-under');if(i===pos+wrong.length&&!done){s.classList.add('cur');if(S().cursor!=='block')s.classList.add('cur-'+(S().cursor==='box'?'box':S().cursor==='line'?'line':'under'))}});
+  paintCursor(pos+wrong.length);
   clearNext();
   const ch=text[pos+wrong.length];if(ch===undefined||wrong.length){if(wrong.length)$('shiftNote').textContent='Delete the red letters with Backspace';else $('shiftNote').textContent='';return}
   const m=charMap[ch],side=shiftSide(ch);
@@ -380,8 +393,9 @@ function mark(){
   else if(S().shiftHint&&m&&m.a)note.textContent='Use '+ALTNAME;
   else note.textContent='';
 }
-function logoInit(){const l=$('logo');'Valentyping'.split('').forEach(ch=>{const s=document.createElement('span');s.textContent=ch;s.dataset.c=ch.toLowerCase();l.appendChild(s)})}
-function logoLit(ch,bad){document.querySelectorAll('#logo span').forEach(s=>{s.classList.remove('lit','litbad');if(ch&&s.dataset.c===ch.toLowerCase())s.classList.add(bad?'litbad':'lit')})}
+let logoSpans=[];
+function logoInit(){const l=$('logo');logoSpans=[];'Valentyping'.split('').forEach(ch=>{const s=document.createElement('span');s.textContent=ch;s.dataset.c=ch.toLowerCase();l.appendChild(s);logoSpans.push(s)})}
+function logoLit(ch,bad){logoSpans.forEach(s=>{s.classList.remove('lit','litbad');if(ch&&s.dataset.c===ch.toLowerCase())s.classList.add(bad?'litbad':'lit')})}
 // The pressed key keeps a short glow so the colour and the effect are visible after the key itself
 // has already gone back to normal. Comet leaves the key before it glowing for a moment longer.
 const glowTimers=new Map();let prevGlowEl=null;
