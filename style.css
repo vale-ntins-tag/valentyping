@@ -420,7 +420,7 @@ body[data-theme="paper"] #textBox span.just{background:rgba(0,0,0,.10);box-shado
 
 /* The caret is its own element so it can glide between letters. It takes the .cur classes,
    so the cursor shapes (block, box, line, underline) and their effects work as before. */
-#caret{position:absolute;left:0;top:0;z-index:2;display:none;pointer-events:none;
+#textBox #caret{position:absolute;left:0;top:0;z-index:2;display:none;pointer-events:none;
   transition:transform .075s linear,width .075s linear,height .075s linear}
 #textBox span.curink{color:var(--cur-ink)}
 /* the letter itself stays above the caret, so a filled block does not hide it */
