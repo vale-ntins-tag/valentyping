@@ -659,6 +659,19 @@ function escA(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
 // the label and the ring change. Everyone else, Anna included, keeps the plain starter badge.
 const STARTER_FOR={valentin:{name:"Anna's greatest lover",glyph:'\ud83c\udf52',ring:'#c9184a'}};
 function acctName(){try{const c=JSON.parse(localStorage.getItem('valentyping.sync')||'null');return String((c&&c.name)||'').toLowerCase()}catch(e){return ''}}
+// One account's target speed is set by hand. The target decides what a test pays, and the
+// automatic adjustment lowers it whenever fewer than 70% of the last 10 tests reach it with
+// 95% accuracy - so a run of quick but sloppy tests drags it down and every test then pays
+// more than it should. Applied once per account: if she changes the target in Settings
+// afterwards, that stands.
+const FIXED_TARGET={anna:{wpm:40,auto:false}};
+function applyFixedTarget(){
+  const f=FIXED_TARGET[acctName()];
+  if(!f||S().tgtFix)return false;
+  S().targetWpm=f.wpm;S().autoAdjust=f.auto;S().tgtFix=1;S().settingsAt=Date.now();
+  save();
+  return true;
+}
 function badgeById(id){
   let b=BADGES.filter(x=>x.id===id)[0]||BADGES[0];
   if(b.id==='starter'){const o=STARTER_FOR[acctName()];if(o)b=Object.assign({},b,o)}
@@ -1328,7 +1341,7 @@ async function doSync(manual){
     const r1=await post('/load',{name:syncCfg.name,pass:syncCfg.pass});
     if(r1.status==='ok'&&r1.data&&r1.data.settings){
       const before=state.history.length;
-      state=mergeState(state,r1.data);save();applyStyle();ensureFreezes();renderProfile();
+      state=mergeState(state,r1.data);applyFixedTarget();save();applyStyle();ensureFreezes();renderProfile();
       if(booting&&view==='practice'&&!started)newLesson();render();
       if(manual||state.history.length!==before)syncMsg('Synced. Loaded progress from the cloud.');
     }
@@ -1432,6 +1445,7 @@ setInterval(function(){renderProfile()},60000);
 const retro=migrateCoins();
 migrateLedger();
 ensureFreezes();
+if(applyFixedTarget()){render();pushSoon()}
 if(retro>0){save();renderProfile();toast('+'+retro+' coin'+(retro===1?'':'s')+' from earlier tests')}
 syncUi();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
 window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
