@@ -322,7 +322,8 @@ function fitText(){
   const box=$('textBox');
   if(!box)return;
   if(window.innerWidth<701){box.style.fontSize='';sizeTimedBox();return}
-  const tries=[56,52,48,44,40,36,33,30,27,24,21,19];
+  // Keep the laptop auto-fit behavior, with a modestly smaller size than the previous pass.
+  const tries=[50,47,43,40,36,32,30,27,24,22,19,17];
   // the page is as tall as the window whenever the content is shorter, so compare against the
   // bottom of the last block instead of the document height
   const tail=()=>{const e=$('shiftNote')||$('kb');const r=e?e.getBoundingClientRect():null;return r?r.bottom:document.scrollingElement.scrollHeight};
