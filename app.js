@@ -9,7 +9,7 @@ const defaults={settings:{
 const PROF_DEF={name:'',badge:'starter',theme:'ember',layout:'classic',glow:'ember',glowfx:'steady',cursorfx:'steady'};
 let state=load();
 let syncDirty=false,dirtyTests=0;
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0,coinFrac:s.coinFrac||0}}}catch(e){}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.settings){const st=Object.assign({},defaults.settings,s.settings);if(st.font==='Consolas, "DejaVu Sans Mono", monospace')st.font=defaults.settings.font;if(s.settings.stopOnError===false)st.errorMode='continue';if(s.settings.caps!==undefined&&s.settings.nounCaps===undefined)st.nounCaps=s.settings.caps;return{settings:st,history:s.history||[],cpos:s.cpos||0,unlockK:s.unlockK||6,unlockKen:s.unlockKen||6,adjAt:s.adjAt||0,settingsAt:s.settingsAt||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,coinRule:s.coinRule||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0,coinFrac:s.coinFrac||0,freeFreezes:s.freeFreezes||0,streakAt:s.streakAt||0,streakFreezeAt:s.streakFreezeAt||0,streakCoinAt:s.streakCoinAt||0}}}catch(e){}
   return JSON.parse(JSON.stringify(defaults))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -554,27 +554,40 @@ function finish(now){
   if(won>0){state.earned=(state.earned||0)+won;syncCoins();state.walletAt=Date.now();ent.coins=won;if(boost)ent.bx=1}
   autoAdjust();
   const saved=ensureFreezes();
+  const reward=streakRewards();
   render(prev);renderProfile();
-  if(won>0){
+  if(won>0||reward.length){
     const bits=[];
     if(bonus)bits.push(bonus+' daily');
     if(bpct)bits.push('badges +'+bpct+'%');
     if(boost)bits.push('2×');
-    toast('+'+won+' coin'+(won===1?'':'s')+(bits.length?' ('+bits.join(', ')+')':'')+' · '+(state.coins||0)+' total'+(saved?' · streak saved':''));
+    reward.forEach(r=>bits.push(r));
+    const head=won>0?'+'+won+' coin'+(won===1?'':'s'):'Streak reward';
+    toast(head+(bits.length?' ('+bits.join(', ')+')':'')+(won>0?' · '+(state.coins||0)+' total':'')+(saved?' · streak saved':''));
   }
   else if(saved)toast('Streak freeze used - your streak is safe');
   if(view==='practice')newLesson();
   // saving and syncing run after the next lesson is already on screen, so there is no pause between tests
   setTimeout(()=>{save();pushSoon()},0);
 }
+// The target is what every test is measured against, and it also decides what a test pays. It follows
+// the speed you actually type at 95% accuracy or better: when most of the last N tests are that
+// accurate and their middle speed is above the target, the target rises to that speed.
+// 2027-01-02: the old rule raised it only when 70% of the tests were both at target speed and 95%
+// accurate, and lowered it whenever they were not - so a fast but sloppy run knocked it down (hers
+// fell to 16 wpm) and a careful typist who was still under the target never got it raised at all.
+// The automatic adjustment now only ever raises it: being slower than your target is what a target is
+// for, and a lower target pays more coins for the same test, so nothing lowers it by itself. A target
+// she or he sets in Settings still stands until a run of accurate, faster tests lifts it again.
 function autoAdjust(){
   if(!S().autoAdjust)return;
   const N=Math.max(3,S().autoN),h=state.history;
   if(h.length-(state.adjAt||0)<N)return;
   const last=h.slice(-N);
-  const pass=last.filter(x=>wpmOf(x)>=S().targetWpm&&x.acc>=95).length/N;
-  if(pass>=0.7)S().targetWpm=Math.min(150,Math.round(S().targetWpm*1.05+0.5));
-  else if(pass<=0.3)S().targetWpm=Math.max(15,Math.round(S().targetWpm*0.97));
+  const ok=last.filter(x=>x.acc>=95);
+  const sp=ok.map(wpmOf).sort((a,b)=>a-b);
+  const med=sp.length?sp[Math.floor(sp.length/2)]:0;
+  if(ok.length/N>=0.7&&med>S().targetWpm+0.5)S().targetWpm=Math.min(150,Math.round(med));
   state.adjAt=h.length;state.settingsAt=Date.now();
 }
 function delta(el,diff,unit,digits){
@@ -730,6 +743,11 @@ function acctName(){try{const c=JSON.parse(localStorage.getItem('valentyping.syn
 // more than it should. Applied once per account: if she changes the target in Settings
 // afterwards, that stands.
 const FIXED_TARGET={anna:{wpm:40,auto:false}};
+// 2027-01-02: she was given that fixed 40 with the automatic adjustment switched off because the
+// adjustment only ever dragged the target down. The rule now only raises the target, to the speed she
+// really types at 95% accuracy, so the adjustment goes back on for her once. Her target itself is left
+// as it is - whatever it says now is what she has.
+const AUTO_ADJUST_ON={anna:1};
 // Monkeytype's default: a wrong key is marked and typing carries on. His account gets that
 // once, because that is the setting he wants to try; he can change it back in Settings.
 const FIXED_ERROR={valentin:{mode:'continue'}};
@@ -737,6 +755,7 @@ function applyFixedTarget(){
   let changed=false;
   const f=FIXED_TARGET[acctName()];
   if(f&&!S().tgtFix){S().targetWpm=f.wpm;S().autoAdjust=f.auto;S().tgtFix=1;changed=true}
+  if(AUTO_ADJUST_ON[acctName()]&&S().tgtFix===1&&!S().tgtFix2){S().autoAdjust=true;S().tgtFix2=1;changed=true}
   const e=FIXED_ERROR[acctName()];
   if(e&&!S().errFix){S().errorMode=e.mode;S().errFix=1;changed=true}
   if(changed){S().settingsAt=Date.now();save()}
@@ -770,7 +789,9 @@ function leftTxt(ms){
   return Math.max(1,m)+' min';
 }
 function freezeBought(){const b=buys();let n=0;for(const k in b)if(String(k).indexOf('freeze:')===0)n++;return n}
-function freezeLeft(){return Math.max(0,freezeBought()-(state.frozenDays||[]).length)}
+// Freezes bought in the shop plus the ones a streak handed out, minus the ones already used.
+function freezeLeft(){return Math.max(0,freezeBought()+(state.freeFreezes||0)-(state.frozenDays||[]).length)}
+function freeFreezes(){return Math.max(0,state.freeFreezes||0)}
 // A single missed day is bridged by a freeze the next time you type, so a one-day gap never kills the
 // streak. Two or more days in a row are a real break: a freeze is not burned on a streak it cannot save.
 function ensureFreezes(){
@@ -789,6 +810,33 @@ function ensureFreezes(){
     state.walletAt=Date.now();save();pushSoon();
   }
   return used;
+}
+// ---- Streak rewards (2027-01-02): a long streak pays for itself. Every 14 days in a row earns one
+// free streak freeze, every 30 days pays a flat number of coins (not a percentage). Each milestone pays
+// once: streakFreezeAt and streakCoinAt hold the last one paid, so a reload, a second device or a merge
+// cannot pay the same day twice. A streak that breaks starts over and its milestones pay again.
+const STREAK_FREEZE_EVERY=14,STREAK_COIN_EVERY=30,STREAK_COIN_BONUS=100;
+function streakRewards(){
+  const days=streakInfo().days;
+  // a shorter streak than last time means it broke: the milestones are open again
+  if(days<(state.streakAt||0)){state.streakAt=0;state.streakFreezeAt=0;state.streakCoinAt=0}
+  const got=[];
+  const fMark=Math.floor(days/STREAK_FREEZE_EVERY)*STREAK_FREEZE_EVERY;
+  if(fMark>(state.streakFreezeAt||0)){
+    const n=(fMark-(state.streakFreezeAt||0))/STREAK_FREEZE_EVERY;
+    state.freeFreezes=freeFreezes()+n;state.streakFreezeAt=fMark;
+    got.push(n+(n===1?' free streak freeze':' free streak freezes'));
+  }
+  const cMark=Math.floor(days/STREAK_COIN_EVERY)*STREAK_COIN_EVERY;
+  if(cMark>(state.streakCoinAt||0)){
+    const n=(cMark-(state.streakCoinAt||0))/STREAK_COIN_EVERY;
+    state.earned=(state.earned||0)+n*STREAK_COIN_BONUS;state.streakCoinAt=cMark;
+    state.walletAt=Date.now();syncCoins();
+    got.push('+'+n*STREAK_COIN_BONUS+' coins');
+  }
+  state.streakAt=days;
+  if(got.length){state.walletAt=Date.now();save();pushSoon()}
+  return got;
 }
 function ownsBadge(id){return (state.badges||['starter']).indexOf(id)>=0}
 // Every badge you buy adds its own percentage to what a test pays from then on: +5% for Ember, one
@@ -866,7 +914,8 @@ function renderProfile(){
   const pn=$('profName');if(pn)pn.textContent=p.name||'Profile';
   const st=$('streak');
   if(st){st.innerHTML=FLAME+'<b>'+s.days+'</b>';
-    st.title=s.days?(s.days+' day'+(s.days===1?'':'s')+' in a row'+(s.today?'':' - nothing typed yet today')):'Type one test to start a streak';
+    const nf=STREAK_FREEZE_EVERY-s.days%STREAK_FREEZE_EVERY,nc=STREAK_COIN_EVERY-s.days%STREAK_COIN_EVERY;
+    st.title=s.days?(s.days+' day'+(s.days===1?'':'s')+' in a row'+(s.today?'':' - nothing typed yet today')+' · free streak freeze in '+nf+' day'+(nf===1?'':'s')+' · '+STREAK_COIN_BONUS+' coins in '+nc+' day'+(nc===1?'':'s')):'Type one test to start a streak';
     st.classList.toggle('faded',s.days>0&&!s.today)}
   const bc=$('boostChip');
   if(bc){const on=boosterActive();bc.classList.toggle('hidden',!on);bc.title=on?'Double coins active until '+new Date(state.boosterUntil).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
@@ -882,8 +931,8 @@ function openProfile(){
   let html='<h2>Profile</h2>';
   html+='<div class="profrow">'+badgeHtml(badgeById(p.badge))+
     '<div style="flex:1"><label class="plabel">Profile name</label><input id="pName" maxlength="24" placeholder="Your name" value="'+escA(p.name)+'"></div></div>';
-  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b>'+fl+' / '+FREEZE_MAX+'</b></div><div><label>Badge bonus</label><b title="A little more for every badge you own">'+(bpct?'+'+bpct+'%':'0%')+'</b></div></div>';
-  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours. Every badge you buy adds its own share to all of it from then on - +5% for Ember, one point more for each badge above it, +13% for Valentine, +'+badgeBonusMax()+'% with all of them (the free Starter badge does not count) - and a fraction of a coin that does not divide evenly is carried to your next test.</p>';
+  html+='<div class="wallet"><div><label>Coins</label><b>'+coins+'</b></div><div><label>Streak</label><b>'+FLAME+' '+s.days+'</b></div><div><label>Boost</label><b>'+(bLeft?'2×':'off')+'</b></div><div><label>Freezes</label><b title="Bought ones and the ones your streak earned">'+fl+'</b></div><div><label>Badge bonus</label><b title="A little more for every badge you own">'+(bpct?'+'+bpct+'%':'0%')+'</b></div></div>';
+  html+='<p class="legend">Coins come from quality, not volume. A test pays only from 90% accuracy up: 2 coins at 90% and 6 at 100% when you type at your target speed, up to 9 if you are also faster than target. Below 90% accuracy pays nothing. The first test of each day also pays 3 coins, whatever its accuracy. A double-coins booster doubles both for 24 hours. Every badge you buy adds its own share to all of it from then on - +5% for Ember, one point more for each badge above it, +13% for Valentine, +'+badgeBonusMax()+'% with all of them (the free Starter badge does not count) - and a fraction of a coin that does not divide evenly is carried to your next test. A streak pays for itself too: one free streak freeze for every 14 days in a row, and '+STREAK_COIN_BONUS+' coins for every 30.</p>';
 
   html+='<h3>Boosters</h3><div class="shopgrid">';
   let bb;
@@ -891,8 +940,8 @@ function openProfile(){
   else if(bNext>0)bb='<button disabled>Refills in '+leftTxt(bNext)+'</button>';
   else bb='<button data-buybooster'+(coins>=BOOSTER_PRICE?'':' disabled')+'>Buy</button>';
   html+='<div class="stylecard'+(bLeft>0?' eq':'')+'"><span class="ic">2×</span><div class="sn">Double coins</div><div class="sp">'+BOOSTER_PRICE+' coins · 24 h</div>'+bb+'<div class="fx">'+(bLeft?leftTxt(bLeft)+' left':(bNext?'Back in '+leftTxt(bNext):'One per week'))+'</div></div>';
-  const fbtn=fl>=FREEZE_MAX?'<button disabled>Full</button>':'<button data-buyfreeze'+(coins>=FREEZE_PRICE?'':' disabled')+'>Buy</button>';
-  html+='<div class="stylecard"><span class="ic">&#10052;</span><div class="sn">Streak freeze</div><div class="sp">'+FREEZE_PRICE+' coins</div>'+fbtn+'<div class="fx">'+fl+' of '+FREEZE_MAX+' ready · saves one missed day</div></div>';
+  const fbtn=freezeBought()>=FREEZE_MAX?'<button disabled>Full</button>':'<button data-buyfreeze'+(coins>=FREEZE_PRICE?'':' disabled')+'>Buy</button>';
+  html+='<div class="stylecard"><span class="ic">&#10052;</span><div class="sn">Streak freeze</div><div class="sp">'+FREEZE_PRICE+' coins</div>'+fbtn+'<div class="fx">'+fl+' ready'+(freeFreezes()?' · '+freeFreezes()+' from your streak':'')+' · saves one missed day</div></div>';
   html+='</div>';
 
   const maxPct=badgeBonusMax();
@@ -1037,7 +1086,7 @@ function openProfile(){
   });
   q('button[data-buyfreeze]').forEach(b=>{
     b.onclick=()=>{
-      if(freezeLeft()>=FREEZE_MAX||(state.coins||0)<FREEZE_PRICE)return;
+      if(freezeBought()>=FREEZE_MAX||(state.coins||0)<FREEZE_PRICE)return;
       if(!buyItem('freeze:'+freezeBought(),FREEZE_PRICE))return;
       ensureFreezes();save();renderProfile();pushSoon();openProfile();
       toast('Streak freeze ready');
@@ -1201,7 +1250,7 @@ function calendarHtml(){
     cells+='<i class="cell l'+lvl+'" title="'+fmtDay(k)+': '+(m>0?Math.max(1,Math.round(m/60000))+' min typed':'nothing typed')+'"></i>';
     d.setDate(d.getDate()+1);
   }
-  return '<h3>Practice calendar</h3><p class="legend">One square per day, brighter means more time typed. The streak counts days in a row with at least one finished test.</p><div class="cal">'+cells+'</div>';
+  return '<h3>Practice calendar</h3><p class="legend">One square per day, brighter means more time typed. The streak counts days in a row with at least one finished test. Every 14 days in a row earns a free streak freeze, every 30 days pays '+STREAK_COIN_BONUS+' coins.</p><div class="cal">'+cells+'</div>';
 }
 function testBlock(){
   const t=state.history.filter(x=>x.mode==='timed');
@@ -1294,7 +1343,7 @@ window.addEventListener('resize',fitText);
 const SCHEMA=[
  ['sec','Guided lessons and target'],
  ['targetWpm','Target speed (wpm)','range',10,150,1,'A letter counts as achieved at this speed with 95% accuracy. Green = achieved, red = needs practice.'],
- ['autoAdjust','Adjust target automatically','check',0,0,0,'After every N finished lessons the target goes up if you passed most of them, and down a little if you struggled.'],
+ ['autoAdjust','Adjust target automatically','check',0,0,0,'After every N finished lessons the target rises to the speed you type at 95% accuracy or better. It never lowers itself - set it by hand if you want it lower.'],
  ['autoN','Lessons between adjustments (N)','range',3,30,1,''],
  ['allKeys','Unlock all letters','check',0,0,0,'Skip the one-by-one unlocking in Guided lessons.'],
  ['focusWeak','Focus weak letters in all word modes','check',0,0,0,'Words with letters that are still red appear more often.'],
@@ -1394,7 +1443,7 @@ function mergeState(a,b){
   [a.buys||{},b.buys||{}].forEach(o=>{for(const k in o){if(buy[k]===undefined||o[k]<buy[k])buy[k]=o[k]}});
   const earned=Math.max(a.earned||0,b.earned||0);
   const frozen=Array.from(new Set((a.frozenDays||[]).concat(b.frozenDays||[]))).sort((x,y)=>x-y);
-  const out={settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({},PROF_DEF,w.profile||{}),coins:0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0),earned:earned,buys:buy,boosterUntil:Math.max(a.boosterUntil||0,b.boosterUntil||0),boosterBoughtAt:Math.max(a.boosterBoughtAt||0,b.boosterBoughtAt||0),frozenDays:frozen,ledger:Math.max(a.ledger||0,b.ledger||0),coinFrac:Math.max(a.coinFrac||0,b.coinFrac||0)};
+  const out={settings:Object.assign({},defaults.settings,useB?b.settings:a.settings),history:hist,cpos:Math.max(a.cpos||0,b.cpos||0),unlockK:Math.max(a.unlockK||6,b.unlockK||6),unlockKen:Math.max(a.unlockKen||6,b.unlockKen||6),adjAt:Math.max(a.adjAt||0,b.adjAt||0),settingsAt:Math.max(a.settingsAt||0,b.settingsAt||0),profile:Object.assign({},PROF_DEF,w.profile||{}),coins:0,badges:Array.from(new Set(['starter'].concat(a.badges||[],b.badges||[]))),themes:Array.from(new Set(['ember'].concat(a.themes||[],b.themes||[]))),layouts:Array.from(new Set(['classic'].concat(a.layouts||[],b.layouts||[]))),walletAt:Math.max(a.walletAt||0,b.walletAt||0),coinRule:Math.max(a.coinRule||0,b.coinRule||0),earned:earned,buys:buy,boosterUntil:Math.max(a.boosterUntil||0,b.boosterUntil||0),boosterBoughtAt:Math.max(a.boosterBoughtAt||0,b.boosterBoughtAt||0),frozenDays:frozen,ledger:Math.max(a.ledger||0,b.ledger||0),coinFrac:Math.max(a.coinFrac||0,b.coinFrac||0),freeFreezes:Math.max(a.freeFreezes||0,b.freeFreezes||0),streakAt:Math.max(a.streakAt||0,b.streakAt||0),streakFreezeAt:Math.max(a.streakFreezeAt||0,b.streakFreezeAt||0),streakCoinAt:Math.max(a.streakCoinAt||0,b.streakCoinAt||0)};
   out.coins=Math.max(0,earned-sumPrices(buy));
   return out;
 }
@@ -1493,7 +1542,7 @@ $('btnExport').onclick=()=>{
 $('fileImport').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0,coinFrac:s.coinFrac||0};migrateLedger();save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
+  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s.settings||!s.history)throw 0;state={settings:Object.assign({},defaults.settings,s.settings),history:s.history,cpos:s.cpos||0,profile:Object.assign({},PROF_DEF,s.profile||{}),coins:s.coins||0,badges:(s.badges&&s.badges.length?s.badges:['starter']),themes:(s.themes&&s.themes.length?s.themes:['ember']),layouts:(s.layouts&&s.layouts.length?s.layouts:['classic']),walletAt:s.walletAt||0,earned:s.earned||0,buys:(s.buys&&typeof s.buys==='object'?s.buys:{}),boosterUntil:s.boosterUntil||0,boosterBoughtAt:s.boosterBoughtAt||0,frozenDays:(s.frozenDays||[]),ledger:s.ledger||0,coinFrac:s.coinFrac||0,freeFreezes:s.freeFreezes||0,streakAt:s.streakAt||0,streakFreezeAt:s.streakFreezeAt||0,streakCoinAt:s.streakCoinAt||0};migrateLedger();save();applyStyle();showView();render();renderProfile();$('dataMsg').textContent='Imported.'}catch(x){$('dataMsg').textContent='That file is not a Valentyping export.'}};
   r.readAsText(f);
 };
 $('btnReset').onclick=()=>{if(confirm('Delete all saved progress on this device? If cloud sync is on, it will come back from the cloud on the next sync.')){state=JSON.parse(JSON.stringify(defaults));save();showView();render();$('dataMsg').textContent='Reset.'}};
