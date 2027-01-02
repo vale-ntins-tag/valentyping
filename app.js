@@ -304,7 +304,7 @@ function renderBar(added){
     const msg=added?'New letter unlocked: '+added.toUpperCase():(K>=ORDER.length?'All letters unlocked':'Unlocked '+K+' of '+ORDER.length+(weak?', '+weak+' to improve':''));
     parts.push('<span class="lbl2">'+msg+'</span>');
   }
-  parts.push('<span class="lbl2 hint2">Hover a letter on the keyboard to see its progress</span>');
+  parts.push(S().heat?'<span class="lbl2 hint2">Hover a letter on the keyboard to see its progress</span>':'<span class="lbl2">Letter colours are off: Settings, Look and sound</span>');
   b.innerHTML=parts.join('');
 }
 // ---- Typing state
