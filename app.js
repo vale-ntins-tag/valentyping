@@ -41,6 +41,10 @@ function buildKb(){
       el.innerHTML=(sl?'<small>'+esc(sl)+'</small>':'')+'<span>'+esc(label)+'</span>';
       if(id==='f'||id==='j')el.classList.add('home');
       keyEls[id]=el;row.appendChild(el);
+      if(/^[a-zäöüß]$/.test(id)){
+        el.addEventListener('mouseenter',()=>showKeyTip(el,id));
+        el.addEventListener('mouseleave',hideKeyTip);
+      }
       if(id.length===1&&id!=='^'&&id!=='´'){
         charMap[id]={k:id,s:false};
         if(sl&&sl!=='`')charMap[sl]={k:id,s:true};
@@ -75,13 +79,18 @@ function UK(){return(isEn()?state.unlockKen:state.unlockK)||6}
 function setUK(k){if(isEn())state.unlockKen=k;else state.unlockK=k}
 const GC={};
 let focusLetter=null,focusPair=null,P=pool(),lastW='',WP=null,letterConf={};
-function letterStats(){
+function letterInfo(){
   const agg={};
   state.history.slice(-40).forEach(x=>{const l=x.l||{};Object.keys(l).forEach(ch=>{const k=ch.toLowerCase();if(ORDER.indexOf(k)<0)return;const a=agg[k]||(agg[k]={n:0,e:0,ms:0,t:0});a.n+=l[ch][0];a.e+=l[ch][1];a.ms+=l[ch][2];a.t+=l[ch][3]})});
-  const conf={};
-  ORDER.forEach(k=>{const a=agg[k];if(!a||a.t<6||a.ms<=0){conf[k]=null;return}
+  const out={};
+  ORDER.forEach(k=>{const a=agg[k];if(!a||a.t<6||a.ms<=0){out[k]=null;return}
     const sp=12000/(a.ms/a.t),acc=a.n/(a.n+a.e);
-    conf[k]=Math.min(1,sp/S().targetWpm)*Math.min(1,acc/0.95)});
+    out[k]={sp,acc,conf:Math.min(1,sp/S().targetWpm)*Math.min(1,acc/0.95)}});
+  return out;
+}
+function letterStats(){
+  const inf=letterInfo(),conf={};
+  ORDER.forEach(k=>{conf[k]=inf[k]?inf[k].conf:null});
   return conf;
 }
 function pairStats(){
@@ -239,32 +248,64 @@ function chipColor(c,locked){
   const h=Math.max(0,Math.min(1,c))*115;
   return {bg:'hsl('+h+',65%,'+(c>0.85?'42%':'36%')+')',fg:'#fff',bd:'hsl('+h+',70%,55%)'};
 }
-function applyHeat(){
-  Object.keys(keyEls).forEach(id=>{const e=keyEls[id];if(id.length!==1)return;e.style.removeProperty('--heat');
-    if(!S().heat)return;const c=letterConf[id];if(c===null||c===undefined)return;
-    const h=Math.max(0,Math.min(1,c))*115;e.style.setProperty('--heat','hsl('+h+',55%,'+(c>=1?'20%':'22%')+')')})
-}
-function renderBar(added){
-  applyHeat();
-  const b=$('lbar');if(!b)return;
-  applyLang();const K=S().allKeys?ORDER.length:UK();
-  const sorted=ORDER.slice().sort();
-  const abc='abcdefghijklmnopqrstuvwxyzäöüß'.split('');
-  let html='<span class="lbl">Letters</span>';
-  abc.forEach(k=>{
-    const locked=S().mode==='guided'&&ORDER.indexOf(k)>=K;
-    const col=chipColor(letterConf[k],locked);
-    html+='<i class="chip'+(locked?' lock':'')+(k===focusLetter?' focus':'')+'" title="'+k+(letterConf[k]!=null?': '+Math.round(letterConf[k]*100)+'%':'')+'" style="background:'+col.bg+';color:'+col.fg+';border-color:'+col.bd+'">'+(k==='ß'?'ß':k.toUpperCase())+'</i>';
+// The letter states live on the keyboard: each letter key is tinted with the same green-to-red
+// scale the chips above the text used, so the top of the page stays free for speed and target.
+function paintKeys(){
+  const unlocked=S().allKeys?ORDER.length:UK();
+  Object.keys(keyEls).forEach(id=>{
+    const e=keyEls[id];if(id.length!==1)return;
+    const k=id.toLowerCase(),i=ORDER.indexOf(k);
+    if(i<0||!S().heat){e.style.removeProperty('--lcol');e.style.removeProperty('--lfg');e.style.removeProperty('--lbd');return}
+    const col=chipColor(letterConf[k],S().mode==='guided'&&i>=unlocked);
+    e.style.setProperty('--lcol',col.bg);
+    e.style.setProperty('--lfg',col.fg);
+    e.style.setProperty('--lbd',col.bd);
   });
-  const fcs=focusLetter?'<span class="lbl2">Focus: '+focusLetter.toUpperCase()+'</span>':'';
-  const fps=focusPair?'<span class="lbl2">Focus pair: '+focusPair.toUpperCase()+'</span>':'';
-  const tgt='<span class="lbl2">Target '+S().targetWpm+' wpm</span>';
-  let msg='';
+}
+// Hovering a letter key says how far that letter is towards the target speed.
+function showKeyTip(el,k){
+  const tip=$('ktip');if(!tip||COARSE)return;
+  const i=ORDER.indexOf(k);if(i<0)return;
+  const unlocked=S().allKeys?ORDER.length:UK();
+  const locked=S().mode==='guided'&&i>=unlocked;
+  const inf=letterInfo()[k];
+  let h='<div class="kt-l">'+k.toUpperCase()+'</div>';
+  if(locked){
+    h+='<div class="kt-p">Not unlocked yet</div><div class="kt-s">Unlocks when your other letters reach the target.</div>';
+  }else if(!inf){
+    h+='<div class="kt-p">No data yet</div><div class="kt-s">A few lessons and the progress shows here.</div>';
+  }else{
+    const pct=Math.round(inf.conf*100);
+    const hue=Math.max(0,Math.min(1,inf.conf))*115;
+    h+='<div class="kt-bar"><i style="width:'+Math.max(2,Math.min(100,pct))+'%;background:hsl('+hue+',65%,45%)"></i></div>';
+    h+='<div class="kt-p">'+pct+'% of your target</div>';
+    h+='<div class="kt-s">'+Math.round(inf.sp)+' wpm at '+Math.round(inf.acc*100)+'% accuracy</div>';
+  }
+  h+='<div class="kt-s">Target: '+S().targetWpm+' wpm at 95% accuracy</div>';
+  tip.innerHTML=h;
+  tip.classList.remove('hidden');
+  const r=el.getBoundingClientRect(),w=tip.offsetWidth;
+  const left=Math.max(10+w/2,Math.min(window.innerWidth-10-w/2,r.left+r.width/2));
+  tip.style.left=Math.round(left)+'px';
+  tip.style.top=Math.round(r.top-8)+'px';
+}
+function hideKeyTip(){const tip=$('ktip');if(tip)tip.classList.add('hidden')}
+function renderBar(added){
+  applyLang();
+  letterConf=letterStats();
+  paintKeys();
+  const b=$('lbar');if(!b)return;
+  const K=S().allKeys?ORDER.length:UK();
+  const parts=['<span class="lbl2">Target '+S().targetWpm+' wpm</span>'];
+  if(focusLetter)parts.push('<span class="lbl2">Focus '+focusLetter.toUpperCase()+'</span>');
+  if(focusPair)parts.push('<span class="lbl2">Focus pair '+focusPair.toUpperCase()+'</span>');
   if(S().mode==='guided'){
     const weak=ORDER.slice(0,K).filter(k=>letterConf[k]!=null&&letterConf[k]<1).length;
-    msg=added?'New letter unlocked: '+added.toUpperCase():(K>=ORDER.length?'All letters unlocked':'Unlocked '+K+' of '+ORDER.length+(weak?', '+weak+' to improve':''));
+    const msg=added?'New letter unlocked: '+added.toUpperCase():(K>=ORDER.length?'All letters unlocked':'Unlocked '+K+' of '+ORDER.length+(weak?', '+weak+' to improve':''));
+    parts.push('<span class="lbl2">'+msg+'</span>');
   }
-  b.innerHTML=html+fcs+fps+tgt+(msg?'<span class="lbl2">'+msg+'</span>':'');
+  parts.push('<span class="lbl2 hint2">Hover a letter on the keyboard to see its progress</span>');
+  b.innerHTML=parts.join('');
 }
 // ---- Typing state
 let wrong=[],text=[],spans=[],pos=0,started=false,startT=0,lastT=0,activeMs=0,total=0,errors=0,correct=0,done=false,curErr=false,les={},lesP={},lastLit=null;
@@ -326,7 +367,7 @@ function fitText(){
   const tries=[50,47,43,40,36,32,30,27,24,22,19,17];
   // the page is as tall as the window whenever the content is shorter, so compare against the
   // bottom of the last block instead of the document height
-  const tail=()=>{const e=$('shiftNote')||$('kb');const r=e?e.getBoundingClientRect():null;return r?r.bottom:document.scrollingElement.scrollHeight};
+  const tail=()=>{const e=$('kbHint')||$('shiftNote')||$('kb');const r=e?e.getBoundingClientRect():null;return r?r.bottom:document.scrollingElement.scrollHeight};
   let picked=0;
   for(let i=0;i<tries.length;i++){
     box.style.fontSize=tries[i]+'px';
@@ -343,6 +384,7 @@ const COARSE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const ALTNAME=/Mac|iPhone|iPad/.test(navigator.platform||'')?'Option':'AltGr';
 function pairKey(i){const a=text[i-1],b=text[i];if(a&&b&&/^[a-zäöüß]$/i.test(a)&&/^[a-zäöüß]$/i.test(b))return(a+b).toLowerCase();return null}
 const shiftDown={ShiftLeft:false,ShiftRight:false};
+let tabArm=0;
 let view='practice';
 function newLesson(){
   if(timedTimer){clearInterval(timedTimer);timedTimer=null}
@@ -367,7 +409,9 @@ function newLesson(){
   mark();
   fitText();
   const hint=$('hint');
-  if(hint)hint.textContent=isTimed()?'Press any key to start the '+testSecs()+' s test. Esc = new test.':'Click here and start typing. Esc = new lesson.';
+  if(hint)hint.textContent=isTimed()?'Press any key to start the '+testSecs()+' s test. Tab then Enter = new test.':'Click here and start typing. Tab then Enter = new lesson.';
+  const kh=$('kbHint');
+  if(kh)kh.innerHTML='<kbd>tab</kbd><kbd>enter</kbd> '+(isTimed()?'next test':'next lesson')+'<span class="sep">·</span><kbd>esc</kbd> '+(isTimed()?'new test':'start over');
   updateTimer(performance.now());
 }
 function prewarm(){
@@ -455,6 +499,12 @@ function onKeyDown(e){
   if(booting){e.preventDefault();return}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){shiftDown[e.code]=true;keyEls[e.code].classList.add('press');return}
   if(e.key==='Escape'){newLesson();e.preventDefault();return}
+  // Monkeytype habit: Tab and then Enter starts the next test. Tab on its own only arms it.
+  if(e.key==='Tab'){tabArm=performance.now();e.preventDefault();return}
+  if(e.key==='Enter'){
+    if(tabArm&&performance.now()-tabArm<3000){tabArm=0;e.preventDefault();newLesson()}
+    return;
+  }
   const ag=e.getModifierState&&e.getModifierState('AltGraph');
   if(e.metaKey||(e.ctrlKey&&!e.altKey))return;
   if(e.altKey&&!ag&&!(e.key.length===1&&!/[a-z0-9]/i.test(e.key)))return; // Mac Option combos (@ € | [ ] { } ~ \) have no AltGraph state in Safari
@@ -1134,7 +1184,7 @@ function buildTabs(){
 function showView(){
   buildTabs();
   const st=view!=='practice';
-  ['metrics','lbar','textBox','hint','kb','shiftNote'].forEach(i=>$(i).classList.toggle('hidden',st||((i==='kb'||i==='shiftNote')&&!S().showKb)));
+  ['metrics','lbar','textBox','hint','kb','shiftNote','kbHint'].forEach(i=>$(i).classList.toggle('hidden',st||((i==='kb'||i==='shiftNote'||i==='kbHint')&&!S().showKb)));
   $('statsView').classList.toggle('hidden',!st);
   if(view==='stats')renderStats();else if(view==='progress')renderProgress();else{newLesson();if(!COARSE)$('textBox').focus()}
   updateTimer(performance.now());
@@ -1338,10 +1388,12 @@ function fitKb(){
 window.addEventListener('resize',fitKb);
 window.addEventListener('resize',sizeTimedBox);
 window.addEventListener('resize',fitText);
+window.addEventListener('scroll',hideKeyTip,{passive:true});
+window.addEventListener('resize',hideKeyTip);
 
 // ---- Settings UI
 const SCHEMA=[
- ['sec','Guided lessons and target'],
+ ['sec','Target and letters'],
  ['targetWpm','Target speed (wpm)','range',10,150,1,'A letter counts as achieved at this speed with 95% accuracy. Green = achieved, red = needs practice.'],
  ['autoAdjust','Adjust target automatically','check',0,0,0,'After every N finished lessons the target rises to the speed you type at 95% accuracy or better. It never lowers itself - set it by hand if you want it lower.'],
  ['autoN','Lessons between adjustments (N)','range',3,30,1,''],
@@ -1350,7 +1402,7 @@ const SCHEMA=[
  ['pairDrill','Drill weak letter pairs','check',0,0,0,'Words with letter combinations you type slowly or wrongly (like ei, sch, th) appear more often, in German and English. Needs some lessons of data first.'],
  ['paraPct','Paragraph symbol § (for law)','range',0,100,5,'Share of items like "§ 823" or "§§ 12 ff." in lessons. Only the § symbol, not the general symbols mode.'],
  ['quoteSet','Quotes tab: texts','select',[['all','All texts'],['Lit','Sayings and literature'],['Law','Law: Grundgesetz, StGB, BGB']],'Real German sentences, like monkeytype quotes. Law texts are public legal texts, good for § practice.'],
- ['sec','Lessons'],
+ ['sec','Words and lessons'],
  ['lang','Word language','select',[['de','German'],['en','English']],'Language of the words in all word modes. English uses its own letter order and its own unlocking progress. The Quotes tab stays German.'],
  ['listSize','Word list size','range',200,35000,200,'Number of most common words used in the non-guided word modes. Guided lessons always use the whole list. More words, fewer repeats.'],
  ['longOnly','Long words only','check',0,0,0,'Use only words with 8 or more letters.'],
@@ -1363,7 +1415,7 @@ const SCHEMA=[
  ['benford','Benford\'s law for numbers','check',0,0,0,'First digits are more often small, like in real data.'],
  ['words','Words per lesson','range',5,80,1,''],
  ['customText','Custom text','text',0,0,0,'Used in the Custom text tab. Lessons walk through it word by word.'],
- ['sec','Typing'],
+ ['sec','Typing and errors'],
  ['shiftRule','Opposite-hand Shift rule','check',0,0,0,'A capital or shifted symbol needs the Shift on the other side than the key. Wrong Shift counts as an error.'],
  ['shiftHint','Show which Shift to use','check',0,0,0,'Text hint under the keyboard before each capital.'],
  ['showNext','Highlight the next key','check',0,0,0,'Off by default: the keyboard lights the key you just pressed.'],
@@ -1371,33 +1423,35 @@ const SCHEMA=[
  ['spaceSkips','Space skips words','check',0,0,0,'Space in the middle of a word skips the rest of that word.'],
  ['sec','Test'],
  ['testSec','Test length','select',[['15','15 seconds'],['30','30 seconds'],['60','60 seconds']],'Length of the general test in the Test tab. The test uses the full word list, not only your unlocked letters, so it measures your overall speed.'],
- ['sec','Appearance'],
+ ['sec','Look and sound'],
  ['font','Font','select',[['Consolas, Menlo, "DejaVu Sans Mono", monospace','Consolas / Menlo / DejaVu Mono'],['"Courier New", monospace','Courier New'],['"Lucida Console", Monaco, monospace','Lucida / Monaco'],['monospace','System monospace']]],
  ['whitespace','Whitespace','select',[['none','No whitespace'],['bar','Bar whitespace'],['bullet','Bullet whitespace']]],
  ['cursor','Cursor shape','select',[['block','Block'],['box','Box'],['line','Line'],['under','Underline']]],
  ['showKb','Show keyboard','check',0,0,0,''],
- ['heat','Keyboard heatmap','check',0,0,0,'Tints each letter key by how well you type it: green = achieved, red = needs practice. Based on your last 40 lessons.'],
+ ['heat','Letter colours on the keyboard','check',0,0,0,'Each letter key is tinted by how close you are to your target speed for that letter: green = reached, red = needs practice. Hover a letter to see its numbers. Based on your last 40 lessons.'],
  ['sound','Play sounds','select',[['none','No sounds'],['error','Error sounds only'],['key','Key sounds only'],['all','All sounds']]],
  ['volume','Volume','range',0,100,5,''],
  ['dailyGoal','Daily goal (minutes)','range',0,120,5,'A reminder on the page, 0 = not set.']
 ];
-let setSec=0;
+let setSec=0,setQuery='';
+// Settings are grouped into a few named sections, and the search box above them finds a setting by
+// its name, its explanation or its key, so nothing has to be hunted for across the sections.
 function buildSettings(){
   const b=$('settingsBody');b.innerHTML='';
   const groups=[];let cur=null;
   SCHEMA.forEach(r=>{if(r[0]==='sec'){cur={title:r[1],rows:[]};groups.push(cur)}else if(cur)cur.rows.push(r)});
   if(!groups.length)return;
   if(setSec<0||setSec>=groups.length)setSec=0;
-  const nav=document.createElement('div');nav.className='setnav';
-  groups.forEach((g,i)=>{
-    const btn=document.createElement('button');btn.textContent=g.title.split(' ')[0];
-    if(i===setSec)btn.className='on';
-    btn.onclick=()=>{setSec=i;buildSettings()};
-    nav.appendChild(btn);
-  });
-  b.appendChild(nav);
-  const body=document.createElement('div');b.appendChild(body);
-  groups[setSec].rows.forEach(r=>{
+  const head=document.createElement('div');head.className='sethead';
+  const search=document.createElement('input');
+  search.id='setSearch';search.type='search';search.value=setQuery;
+  search.placeholder='Search a setting: shift, sound, words, target...';
+  search.setAttribute('autocomplete','off');
+  const hint=document.createElement('span');hint.className='sethint';hint.textContent='Saves as you change it';
+  head.appendChild(search);head.appendChild(hint);b.appendChild(head);
+  const nav=document.createElement('div');nav.className='setnav';b.appendChild(nav);
+  const list=document.createElement('div');list.className='setlist';b.appendChild(list);
+  function rowEl(r){
     const [key,label,type]=r;
     const d=document.createElement('div');d.className='set';
     let inner='';
@@ -1406,17 +1460,52 @@ function buildSettings(){
     else if(type==='select'){inner='<div class="top"><label>'+label+'</label><select id="s_'+key+'">'+r[3].map(o=>'<option value="'+String(o[0]).replace(/"/g,'&quot;')+'"'+(String(o[0])===String(S()[key])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'}
     else if(type==='text'){inner='<label>'+label+'</label><textarea id="s_'+key+'"></textarea>'}
     const dsc=type==='select'?r[4]:r[6];if(dsc)inner+='<p>'+dsc+'</p>';
-    d.innerHTML=inner;body.appendChild(d);
+    d.innerHTML=inner;
     const inp=d.querySelector('#s_'+key);
     if(type==='check')inp.checked=!!S()[key];else inp.value=S()[key];
-    const upd=()=>{if(type==='range')$('v_'+key).textContent=inp.value};upd();
+    const valEl=d.querySelector('#v_'+key);
+    const upd=()=>{if(type==='range'&&valEl)valEl.textContent=inp.value};upd();
     inp.addEventListener(type==='range'||type==='text'?'input':'change',()=>{
       S()[key]=type==='check'?inp.checked:type==='range'?+inp.value:inp.value;state.settingsAt=Date.now();syncDirty=true;upd();save();
       if(key==='showKb'||key==='allKeys')showView();
       else if(key!=='volume'&&key!=='dailyGoal'&&key!=='sound')newLessonKeepFocus();
       render();renderBar();
     });
-  });
+    return d;
+  }
+  const hay=r=>(r[1]+' '+((r[2]==='select'?r[4]:r[6])||'')+' '+r[0]).toLowerCase();
+  function renderNav(){
+    nav.innerHTML='';
+    if(setQuery.trim()){nav.classList.add('hidden');return}
+    nav.classList.remove('hidden');
+    groups.forEach((g,i)=>{
+      const btn=document.createElement('button');btn.textContent=g.title;
+      if(i===setSec)btn.className='on';
+      btn.onclick=()=>{setSec=i;renderNav();renderList()};
+      nav.appendChild(btn);
+    });
+  }
+  function renderList(){
+    list.innerHTML='';
+    const secTitle=t=>{const p=document.createElement('p');p.className='setsec';p.textContent=t;list.appendChild(p)};
+    const q=setQuery.trim().toLowerCase();
+    if(q){
+      let n=0;
+      groups.forEach(g=>{
+        const hits=g.rows.filter(r=>hay(r).indexOf(q)>=0);
+        if(!hits.length)return;
+        secTitle(g.title);
+        hits.forEach(r=>{list.appendChild(rowEl(r));n++});
+      });
+      if(!n){const p=document.createElement('p');p.className='setnote';p.textContent='No setting matches "'+setQuery.trim()+'".';list.appendChild(p)}
+      return;
+    }
+    const g=groups[setSec];
+    secTitle(g.title);
+    g.rows.forEach(r=>list.appendChild(rowEl(r)));
+  }
+  search.oninput=()=>{setQuery=search.value;renderNav();renderList()};
+  renderNav();renderList();
 }
 function newLessonKeepFocus(){if(view==='practice')newLesson()}
 

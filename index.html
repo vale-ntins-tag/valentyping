@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Valentyping</title>
-<link rel="stylesheet" href="style.css?v=2026-12-31n">
+<link rel="stylesheet" href="style.css?v=2027-01-02b">
 <script src="block.js?v=2026-12-30a"></script>
 </head>
 <body>
 <header>
-  <h1 id="logo" aria-label="Valentyping"></h1>
-  <nav>
-    <span id="boostChip" class="boost hidden" title="Double coins active">2x</span>
+  <div class="hg">
+    <h1 id="logo" aria-label="Valentyping"></h1>
     <span id="streak" class="streak"></span>
+    <span id="boostChip" class="boost hidden" title="Double coins active">2x</span>
+  </div>
+  <div class="hg hright">
+    <button id="btnNew" class="ico" title="New test (Tab, Enter or Esc)" aria-label="New test">&#8635;</button>
+    <button id="btnSettings" class="ico" title="Settings" aria-label="Settings">&#9881;</button>
+    <button id="btnData" class="ico" title="Data, sync, export" aria-label="Data">&#8645;</button>
+    <button id="adminLink" class="ico hidden" title="Admin: everyone's stats" aria-label="Admin">&#9678;</button>
     <button id="btnProfile" class="prof" title="Profile, coins and badges"><span id="profBadge"></span><span id="profName">Profile</span></button>
-    <button id="btnNew" title="New lesson (Esc)">New lesson</button>
-    <button id="btnSettings">Settings</button>
-    <button id="btnData">Data</button>
-    <button id="adminLink" class="hidden" title="Admin: everyone's stats">Admin</button>
-  </nav>
+  </div>
 </header>
 
 <main>
@@ -36,11 +38,14 @@
   <section id="statsView" class="hidden"></section>
   <section id="textBox" tabindex="0" aria-label="Typing text"></section>
   <input id="touchIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1">
-  <p id="hint">Click here and start typing. Esc = new lesson.</p>
+  <p id="hint">Click here and start typing. Tab then Enter = new lesson.</p>
 
   <section id="kb"></section>
   <p id="shiftNote"></p>
+  <p id="kbHint" class="kbhint"></p>
 </main>
+
+<div id="ktip" class="hidden"></div>
 
 <div id="profilePanel" class="hidden">
   <div class="card wide">
@@ -82,6 +87,6 @@
 <script src="words.js?v=2026-12-29i"></script>
 <script src="words_en.js?v=2026-12-29i"></script>
 <script src="quotes.js?v=2026-12-29i"></script>
-<script src="app.js?v=2027-01-02a"></script>
+<script src="app.js?v=2027-01-02b"></script>
 </body>
 </html>
