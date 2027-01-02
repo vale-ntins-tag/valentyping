@@ -297,6 +297,7 @@ function renderBar(added){
   const b=$('lbar');if(!b)return;
   const K=S().allKeys?ORDER.length:UK();
   const parts=['<span class="lbl2">Target '+S().targetWpm+' wpm</span>'];
+  if(S().autoAdjust){const lim=targetLimiter();if(lim&&lim.wpm<S().targetWpm-0.5)parts.push('<span class="lbl2">'+lim.ch.toUpperCase()+' at '+Math.round(lim.wpm)+' holds it back</span>')}
   if(focusLetter)parts.push('<span class="lbl2">Focus '+focusLetter.toUpperCase()+'</span>');
   if(focusPair)parts.push('<span class="lbl2">Focus pair '+focusPair.toUpperCase()+'</span>');
   if(S().mode==='guided'){
@@ -322,14 +323,14 @@ function timedWordCount(){
   const wpm=(last&&last.wpm>10)?last.wpm:(S().targetWpm||30);
   return Math.min(500,Math.max(20,Math.ceil(sec*wpm/60*1.35)+6));
 }
-// The test view shows exactly three rows of text and moves on by a row as soon as one is
+// Every practice mode shows exactly three rows of text and moves on by a row as soon as one is
 // finished, so the row being typed never drops below the fold and the page never has to be
-// scrolled while the clock runs.
+// scrolled while you type. The timed test does the same, with the clock on top.
 const TIMED_ROWS=3;
 let timedRow=-1;
 function sizeTimedBox(){
   const box=$('textBox');if(!box)return;
-  if(!box.classList.contains('timed')){box.style.height='';box.style.minHeight='';box.style.maxHeight='';return}
+  if(!box.classList.contains('win')){box.style.height='';box.style.minHeight='';box.style.maxHeight='';return}
   const cs=getComputedStyle(box);
   const lh=parseFloat(cs.lineHeight)||Math.round((parseFloat(cs.fontSize)||20)*1.6);
   const pad=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
@@ -339,7 +340,7 @@ function sizeTimedBox(){
 let rowTween=null;
 function snapTimed(){
   const box=$('textBox');
-  if(!box||!box.classList.contains('timed')||done)return;
+  if(!box||!box.classList.contains('win')||done)return;
   const cur=spans[pos+wrong.length];
   if(!cur)return;
   const top=Math.round(cur.offsetTop);
@@ -364,7 +365,7 @@ function fitText(){
   if(!box)return;
   if(window.innerWidth<701){box.style.fontSize='';sizeTimedBox();return}
   // Keep the laptop auto-fit behavior, with a modestly smaller size than the previous pass.
-  const tries=[50,47,43,40,36,32,30,27,24,22,19,17];
+  const tries=[62,57,52,47,43,40,36,32,30,27,24,22,19,17];
   // the page is as tall as the window whenever the content is shorter, so compare against the
   // bottom of the last block instead of the document height
   const tail=()=>{const e=$('kbHint')||$('shiftNote')||$('kb');const r=e?e.getBoundingClientRect():null;return r?r.bottom:document.scrollingElement.scrollHeight};
@@ -393,6 +394,7 @@ function newLesson(){
   text=words.join(' ').split('');
   pos=0;wrong=[];started=false;activeMs=0;total=0;errors=0;correct=0;done=false;curErr=false;les={};lesP={};
   const box=$('textBox');box.innerHTML='';spans=[];curSpan=null;caretEl=null;
+  box.classList.add('win');
   box.classList.toggle('timed',isTimed());
   box.scrollTop=0;timedRow=-1;
   box.style.fontFamily=S().font;
@@ -457,6 +459,46 @@ function mark(){
   if(S().shiftHint&&side)note.textContent=EITHER_SHIFT.test(ch)?'B takes either Shift':'Use the '+(side==='ShiftLeft'?'LEFT':'RIGHT')+' Shift';
   else if(S().shiftHint&&m&&m.a)note.textContent='Use '+ALTNAME;
   else note.textContent='';
+}
+// ---- Seasonal logo
+// The letters that light up in "Valentyping" take the colours and a small symbol of the holiday
+// that is on: New Year, Valentine's, Easter, Halloween, Thanksgiving, Christmas. Outside those
+// windows the logo keeps its usual gold.
+const SEASON_FX={newyear:'\u2726',valentine:'\u2665',easter:'\u273F',halloween:'\u263E',thanksgiving:'\u2767',christmas:'\u2744'};
+function easterDate(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),
+    g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,
+    l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+    mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+  return {y,m:mo-1,d:da};
+}
+function thanksgivingDate(y){
+  let n=0;
+  for(let i=1;i<=30;i++){if(new Date(y,10,i).getDay()===4&&++n===4)return {y,m:10,d:i}}
+  return {y,m:10,d:22};
+}
+const dayUtc=(y,m,d)=>Date.UTC(y,m,d);
+function seasonNow(now){
+  const d=now||new Date(),y=d.getFullYear(),md=(d.getMonth()+1)*100+d.getDate();
+  if(md>=1228||md<=103)return 'newyear';
+  if(md>=207&&md<=215)return 'valentine';
+  if(md>=1201&&md<=1226)return 'christmas';
+  if(md>=1025&&md<=1031)return 'halloween';
+  const today=dayUtc(y,d.getMonth(),d.getDate());
+  const e=easterDate(y);
+  const de=Math.round((today-dayUtc(e.y,e.m,e.d))/86400000);
+  if(de>=-7&&de<=1)return 'easter';
+  const t=thanksgivingDate(y);
+  const dt=Math.round((today-dayUtc(t.y,t.m,t.d))/86400000);
+  if(dt>=-3&&dt<=3)return 'thanksgiving';
+  return '';
+}
+function applySeason(){
+  const id=seasonNow(new Date());
+  document.body.dataset.season=id;
+  const fx=SEASON_FX[id]||'';
+  logoSpans.forEach(s=>{if(fx)s.dataset.fx=fx;else s.removeAttribute('data-fx')});
+  return id;
 }
 let logoSpans=[];
 function logoInit(){const l=$('logo');logoSpans=[];'Valentyping'.split('').forEach(ch=>{const s=document.createElement('span');s.textContent=ch;s.dataset.c=ch.toLowerCase();l.appendChild(s);logoSpans.push(s)})}
@@ -629,16 +671,42 @@ function finish(now){
 // The automatic adjustment now only ever raises it: being slower than your target is what a target is
 // for, and a lower target pays more coins for the same test, so nothing lowers it by itself. A target
 // she or he sets in Settings still stands until a run of accurate, faster tests lifts it again.
+// The fastest this alphabet has ever been typed at 95% accuracy or better, letter by letter.
+// It is the keybr idea: a letter is "learned" when it has once been typed at the target speed
+// with good accuracy, and the bar for the whole alphabet is the slowest of those bests.
+function bestLetterSpeeds(){
+  const best={};
+  state.history.slice(-300).forEach(x=>{
+    const l=x.l;if(!l)return;
+    for(const ch in l){
+      const a=l[ch];if(!a||a[3]<3||a[2]<=0)continue;
+      const n=a[0],e=a[1];if(n+e<=0||n/(n+e)<0.95)continue;
+      const sp=12000/(a[2]/a[3]),k=ch.toLowerCase();
+      if(!(best[k]>=sp))best[k]=sp;
+    }
+  });
+  return best;
+}
+function targetLimiter(){
+  const K=S().allKeys?ORDER.length:UK(),best=bestLetterSpeeds();
+  let low=null,ch=null;
+  ORDER.slice(0,K).forEach(k=>{const v=best[k];if(v==null)return;if(low===null||v<low){low=v;ch=k}});
+  return low===null?null:{ch,wpm:low};
+}
 function autoAdjust(){
   if(!S().autoAdjust)return;
   const N=Math.max(3,S().autoN),h=state.history;
   if(h.length-(state.adjAt||0)<N)return;
+  state.adjAt=h.length;
   const last=h.slice(-N);
-  const ok=last.filter(x=>x.acc>=95);
-  const sp=ok.map(wpmOf).sort((a,b)=>a-b);
-  const med=sp.length?sp[Math.floor(sp.length/2)]:0;
-  if(ok.length/N>=0.7&&med>S().targetWpm+0.5)S().targetWpm=Math.min(150,Math.round(med));
-  state.adjAt=h.length;state.settingsAt=Date.now();
+  // a sloppy run never moves the bar
+  if(last.filter(x=>x.acc>=95).length/N<0.7)return;
+  const lim=targetLimiter();if(!lim)return;
+  // the target only rises to the speed every unlocked letter has already reached once, and never
+  // by more than 5 wpm at a time, so it climbs with the alphabet instead of outrunning it
+  const next=Math.min(150,Math.floor(lim.wpm),S().targetWpm+5);
+  if(next<=S().targetWpm)return;
+  S().targetWpm=next;state.settingsAt=Date.now();
 }
 function delta(el,diff,unit,digits){
   if(diff===null){el.textContent='';return}
@@ -1395,7 +1463,7 @@ window.addEventListener('resize',hideKeyTip);
 const SCHEMA=[
  ['sec','Target and letters'],
  ['targetWpm','Target speed (wpm)','range',10,150,1,'A letter counts as achieved at this speed with 95% accuracy. Green = achieved, red = needs practice.'],
- ['autoAdjust','Adjust target automatically','check',0,0,0,'After every N finished lessons the target rises to the speed you type at 95% accuracy or better. It never lowers itself - set it by hand if you want it lower.'],
+ ['autoAdjust','Adjust target automatically','check',0,0,0,'Like keybr: the target only rises once every unlocked letter has been typed at 95% accuracy or better at or above it, so it climbs with your whole alphabet and never outruns it. At most 5 wpm per check, and it never lowers itself - set it by hand if you want it lower.'],
  ['autoN','Lessons between adjustments (N)','range',3,30,1,''],
  ['allKeys','Unlock all letters','check',0,0,0,'Skip the one-by-one unlocking in Guided lessons.'],
  ['focusWeak','Focus weak letters in all word modes','check',0,0,0,'Words with letters that are still red appear more often.'],
@@ -1648,14 +1716,14 @@ if(COARSE){
     else if(d&&d.length===1)onKeyDown({key:d,code:'',getModifierState:()=>false,preventDefault(){}});
   });
 }
-logoInit();buildKb();applyStyle();render();renderProfile();showView();fitText();
+logoInit();applySeason();buildKb();applyStyle();render();renderProfile();showView();fitText();
 // the booster chip and the streak flame are time-based, so refresh them while the page sits open
-setInterval(function(){renderProfile()},60000);
+setInterval(function(){renderProfile();if(document.body.dataset.season!==seasonNow())applySeason()},60000);
 const retro=migrateCoins();
 migrateLedger();
 ensureFreezes();
 if(applyFixedTarget()){render();pushSoon()}
 if(retro>0){save();renderProfile();toast('+'+retro+' coin'+(retro===1?'':'s')+' from earlier tests')}
 syncUi();if(syncCfg){booting=true;$('textBox').classList.add('loading');setTimeout(()=>{booting=false;$('textBox').classList.remove('loading')},4000);doSync(false)}
-window.__vt={state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
+window.__vt={season:seasonNow,auto:()=>autoAdjust(),limiter:()=>targetLimiter(),best:()=>bestLetterSpeeds(),state:()=>state,type:(ch)=>onKeyDown({key:ch,code:'',getModifierState:()=>false,preventDefault(){}}),shift:(c,d)=>{shiftDown[c]=d},text:()=>text.join(''),setMode:m=>{S().mode=m;view='practice';showView()},stats:()=>{view='stats';showView()}};
 })();
